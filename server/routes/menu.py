@@ -4,7 +4,10 @@ import json
 import logging
 import re
 
+from bson.errors import InvalidId
+from bson.objectid import ObjectId
 from flask import Blueprint, request
+from pymongo import UpdateOne
 
 from server import db
 from server.api import fail, handle_errors, ok, roles_required
@@ -109,8 +112,49 @@ def _parse_group_prices(data) -> dict | None:
 @roles_required(*ROLES)
 @handle_errors
 def list_items(user):
-    items = db.custom_items.find({}).sort("name", 1)
-    return ok({"items": [_serialize(i) for i in items]})
+    """Menu items in saved panel order: by position, then by name."""
+    rows = db.custom_items.find({})
+    ordered = sorted(
+        rows,
+        key=lambda i: (
+            i.get("position") is None,
+            i.get("position") if isinstance(i.get("position"), (int, float)) else 0,
+            str(i.get("name", "")).lower(),
+        ),
+    )
+    return ok({"items": [_serialize(i) for i in ordered]})
+
+
+@bp.put("/custom-items-order")
+@roles_required(*ROLES)
+@handle_errors
+def save_item_order(user):
+    """Persist the menu card placement chosen in Panel view."""
+    data = request.get_json(silent=True) or {}
+    raw_ids = data.get("itemIds")
+    if not isinstance(raw_ids, list) or not raw_ids:
+        return fail("A non-empty list of itemIds is required", 400)
+
+    seen: set[ObjectId] = set()
+    object_ids: list[ObjectId] = []
+    for raw in raw_ids:
+        try:
+            oid = ObjectId(str(raw))
+        except (InvalidId, TypeError):
+            return fail("Invalid item id in itemIds", 400)
+        if oid not in seen:
+            seen.add(oid)
+            object_ids.append(oid)
+
+    now = utc_now()
+    ops = [
+        UpdateOne({"_id": oid}, {"$set": {"position": idx, "updatedAt": now}})
+        for idx, oid in enumerate(object_ids)
+    ]
+    if ops:
+        db.custom_items.bulk_write(ops, ordered=False)
+    logger.info("Menu item order saved (%d items) by %s", len(ops), user.get("email", "admin"))
+    return ok({"message": "Menu order saved"})
 
 
 @bp.post("/custom-items")

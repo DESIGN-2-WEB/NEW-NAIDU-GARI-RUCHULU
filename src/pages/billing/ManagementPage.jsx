@@ -13,11 +13,11 @@ import '../../components/management/management.css';
 
 const SECTIONS = [
   {
-    id: 'restaurant',
-    label: 'Restaurant details',
-    icon: Store,
-    adminOnly: true,
-    intro: 'Name, owner, address, phone numbers and GST number. They appear on the login page, the billing header and every printed bill.',
+    id: 'account',
+    label: 'My account',
+    icon: KeyRound,
+    adminOnly: false,
+    intro: 'Change the password you sign in with.',
   },
   {
     id: 'users',
@@ -27,11 +27,11 @@ const SECTIONS = [
     intro: 'The staff accounts that can sign in. Add an account, set a new password for someone who forgot theirs, or delete an account.',
   },
   {
-    id: 'account',
-    label: 'My account',
-    icon: KeyRound,
-    adminOnly: false,
-    intro: 'Change the password you sign in with.',
+    id: 'restaurant',
+    label: 'Restaurant details',
+    icon: Store,
+    adminOnly: true,
+    intro: 'Name, owner, address, phone numbers and GST number. They appear on the login page, the billing header and every printed bill.',
   },
 ];
 

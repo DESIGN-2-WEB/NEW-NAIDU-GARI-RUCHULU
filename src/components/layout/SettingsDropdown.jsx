@@ -29,12 +29,14 @@ export default function SettingsDropdown({
   onAddMenu,
   onEditMenu,
   onDeleteMenu,
+  panelView = false,
+  onPanelView,
 }) {
   const [openGroup, setOpenGroup] = useState(null);
   const [theme, setThemeState] = useState(() => activeTheme());
   const admin = isAdmin(user);
   const navigate = useNavigate();
-  const openManagement = (section) => navigate(`/billing/management?section=${section}`);
+  const openManagement = () => navigate('/billing/management');
   // The menu dialogs live on the billing page; elsewhere their items are hidden.
   const canEditMenu = admin && Boolean(onAddCategory);
 
@@ -49,10 +51,22 @@ export default function SettingsDropdown({
 
         return (
           <>
-            <div className="menu-user">
-              <span className="menu-user-name">{displayName(user)}</span>
-              <span className="menu-user-role">{user?.role || 'staff'}</span>
-            </div>
+            <button
+              type="button"
+              role="menuitem"
+              className="menu-user"
+              onClick={run(openManagement)}
+            >
+              <span>
+                <span className="menu-user-name">{displayName(user)}</span>
+                <span className="menu-user-role">{user?.role || 'staff'}</span>
+              </span>
+              <svg className="menu-user-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <polyline points="9 6 15 12 9 18" />
+              </svg>
+            </button>
+
+            <div className="menu-divider" />
 
             {canEditMenu && (
               <>
@@ -74,22 +88,18 @@ export default function SettingsDropdown({
                   <MenuItem onClick={run(onEditMenu)}>Edit item</MenuItem>
                   <MenuItem onClick={run(onDeleteMenu)} danger>Delete item</MenuItem>
                 </MenuGroup>
-              </>
-            )}
-
-            {admin && (
-              <>
-                <MenuItem onClick={run(() => openManagement('restaurant'))}>Management</MenuItem>
 
                 <div className="menu-divider" />
               </>
             )}
 
-            {!admin && (
-              <>
-                <MenuItem onClick={run(() => openManagement('account'))}>My account</MenuItem>
-                <div className="menu-divider" />
-              </>
+            {onPanelView && (
+              <MenuItem
+                onClick={run(onPanelView)}
+                className={panelView ? 'is-active' : ''}
+              >
+                Panel view
+              </MenuItem>
             )}
 
             <MenuGroup
@@ -108,6 +118,12 @@ export default function SettingsDropdown({
                 className={theme === 'dark' ? 'is-active' : ''}
               >
                 Dark
+              </MenuItem>
+              <MenuItem
+                onClick={() => { pickTheme('system'); }}
+                className={theme === 'system' ? 'is-active' : ''}
+              >
+                System default
               </MenuItem>
             </MenuGroup>
 

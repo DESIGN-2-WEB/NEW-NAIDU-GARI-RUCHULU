@@ -61,6 +61,7 @@ function BillingPortal() {
   const notify = useNotify();
 
   const [openModal, setOpenModal] = useState(NO_MODAL);
+  const [panelView, setPanelView] = useState(false);
 
   const [categories, setCategories] = useState([]);
   const [items, setItems] = useState([]);
@@ -105,9 +106,14 @@ function BillingPortal() {
         onAddMenu={() => setOpenModal('addMenu')}
         onEditMenu={() => setOpenModal('editMenu')}
         onDeleteMenu={() => setOpenModal('deleteMenu')}
+        panelView={panelView}
+        onPanelView={() => setPanelView((current) => !current)}
       />
 
-      <BillingDashboard />
+      <BillingDashboard
+        panelView={panelView}
+        onClosePanelView={() => setPanelView(false)}
+      />
 
       <footer className="page-footer" role="contentinfo">
         <b>{RESTAURANT.credit}</b>

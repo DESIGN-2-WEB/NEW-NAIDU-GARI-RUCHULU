@@ -106,13 +106,40 @@
 .menu-divider {
   height: 1px;
   margin: 5px 6px;
-  background: rgba(255, 255, 255, 0.1);
+  background: var(--line);
 }
 
 .menu-user {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
   padding: 9px 13px 10px;
-  margin-bottom: 3px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.menu-user:hover,
+.menu-user:focus-visible {
+  background: var(--accent-soft);
+  outline: none;
+}
+
+.menu-user-chevron {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  color: var(--muted);
+}
+
+.menu-user:hover .menu-user-chevron,
+.menu-user:focus-visible .menu-user-chevron {
+  color: var(--accent);
 }
 
 .menu-user-name {

@@ -57,6 +57,9 @@ export const createMenuItem = (formData) =>
 export const updateMenuItem = (name, payload) =>
   client.put(`/api/custom-items/${encodeURIComponent(name)}`, payload).then((r) => r.data);
 
+export const saveMenuOrder = (itemIds) =>
+  client.put('/api/custom-items-order', { itemIds }).then((r) => r.data);
+
 export const deleteMenuItem = (name) =>
   client.delete(`/api/custom-items/${encodeURIComponent(name)}`).then((r) => r.data);
 

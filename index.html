@@ -13,16 +13,19 @@
     <meta name="robots" content="noindex, nofollow" />
         <meta name="theme-color" content="#F6EBD3" />
 
-        <!-- Apply the saved theme before React loads: no flash. Light is the
-          default; dark only when explicitly chosen. Mirrors
+        <!-- Apply the saved theme before React loads: no flash. System default
+          follows prefers-color-scheme when unset or 'system'. Mirrors
          src/styles/theme.js. -->
     <script>
       (function () {
         try {
           var saved = localStorage.getItem('theme');
-          var theme = saved === 'dark' ? 'dark' : 'light';
+          var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          var theme = saved === 'dark' ? 'dark' : saved === 'light' ? 'light' : (prefersDark ? 'dark' : 'light');
           document.documentElement.classList.toggle('theme-light', theme === 'light');
           document.documentElement.setAttribute('data-theme', theme);
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.setAttribute('content', theme === 'light' ? '#F6EBD3' : '#2E1A0D');
         } catch (e) { /* private mode etc. — React applies the fallback */ }
       })();
     </script>
