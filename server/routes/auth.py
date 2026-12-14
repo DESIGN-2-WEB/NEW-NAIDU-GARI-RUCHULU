@@ -9,7 +9,14 @@ from flask_jwt_extended import create_access_token
 
 from server import db
 from server.api import fail, forget_user, handle_errors, ok, public_user, roles_required
-from server.security import LoginThrottle, login_throttle, password_fields, password_problem, verify_password
+from server.security import (
+    LoginThrottle,
+    login_throttle,
+    password_fields,
+    password_problem,
+    sysadmin_throttle,
+    verify_password,
+)
 from server.roles import ROLES, SYSADMIN
 
 logger = logging.getLogger(__name__)
@@ -66,14 +73,14 @@ def accounts():
     })
 
 
-def _sign_in(address: str, throttle_key: str, find_user, password: str):
+def _sign_in(throttle: LoginThrottle, address: str, throttle_key: str, find_user, password: str):
     """Check a password with the attempt limit applied, and hand out a token.
 
     ``find_user(password)`` returns the matching account or None. The same
     message is given for a wrong account and a wrong password, so replies
     cannot be used to find out which accounts exist.
     """
-    wait = login_throttle.retry_after(address, throttle_key)
+    wait = throttle.retry_after(address, throttle_key)
     if wait:
         minutes = max(1, round(wait / 60))
         logger.warning("Sign-in blocked for %s from %s (too many attempts)", throttle_key, address)
@@ -81,11 +88,11 @@ def _sign_in(address: str, throttle_key: str, find_user, password: str):
 
     user = find_user(password)
     if not user:
-        login_throttle.failed(address, throttle_key)
+        throttle.failed(address, throttle_key)
         logger.info("Failed login attempt for %s", throttle_key)
         return fail("Invalid credentials", 401)
 
-    login_throttle.succeeded(address, throttle_key)
+    throttle.succeeded(address, throttle_key)
     logger.info("Login: %s (%s)", user.get("username"), user.get("role"))
     return ok(
         {
@@ -115,7 +122,7 @@ def login():
         user = _find_account(account)
         return user if user and verify_password(pw, user.get("password")) else None
 
-    return _sign_in(_client_address(), account, find, password)
+    return _sign_in(login_throttle, _client_address(), account, find, password)
 
 
 @bp.post("/sysadmin-login")
@@ -127,13 +134,17 @@ def sysadmin_login():
     if not password:
         return fail("Password is required", 400)
 
+    accounts = list(db.users.find({"role": SYSADMIN}, {"password": 1, "username": 1, "email": 1, "role": 1}).limit(2))
+    if len(accounts) > 1:
+        logger.error("Sys admin sign-in refused: more than one sys admin account exists")
+        return fail("Sys admin sign-in is unavailable: more than one sys admin account exists", 409)
+
     def find(pw):
-        for user in db.users.find({"role": SYSADMIN}):
-            if verify_password(pw, user.get("password")):
-                return user
+        if accounts and verify_password(pw, accounts[0].get("password")):
+            return accounts[0]
         return None
 
-    return _sign_in(_client_address(), SYSADMIN, find, password)
+    return _sign_in(sysadmin_throttle, _client_address(), SYSADMIN, find, password)
 
 
 @bp.get("/verify")

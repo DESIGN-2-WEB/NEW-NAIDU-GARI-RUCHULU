@@ -12,7 +12,7 @@ from flask import Flask
 from flask_jwt_extended import JWTManager, create_access_token, decode_token, verify_jwt_in_request
 
 from server.api import signed_in_before_password_change
-from server.security import LoginThrottle
+from server.security import LoginThrottle, SysadminThrottle
 
 
 class LoginThrottleTest(unittest.TestCase):
@@ -73,6 +73,30 @@ class LoginThrottleTest(unittest.TestCase):
         later = start + LoginThrottle.WINDOW_SECONDS + 1
         with mock.patch("server.security.time.monotonic", return_value=later):
             self.assertEqual(throttle.retry_after("1.2.3.4", "cashier"), 0)
+
+
+class SysadminThrottleTest(unittest.TestCase):
+    def test_blocks_one_address_after_five_failures(self):
+        throttle = SysadminThrottle()
+        for _ in range(SysadminThrottle.MAX_PER_ADDRESS):
+            self.assertEqual(throttle.retry_after("1.2.3.4", "sysadmin"), 0)
+            throttle.failed("1.2.3.4", "sysadmin")
+        self.assertGreater(throttle.retry_after("1.2.3.4", "sysadmin"), 0)
+        self.assertEqual(throttle.retry_after("5.6.7.8", "sysadmin"), 0)
+
+    def test_guessing_from_many_addresses_pauses_it_for_everyone(self):
+        throttle = SysadminThrottle()
+        for n in range(SysadminThrottle.MAX_GLOBAL):
+            throttle.failed(f"10.0.0.{n}", "sysadmin")
+        self.assertGreater(throttle.retry_after("192.168.1.1", "sysadmin"), 0)
+
+    def test_separate_from_the_staff_login(self):
+        staff, sysadmin = LoginThrottle(), SysadminThrottle()
+        for _ in range(SysadminThrottle.MAX_PER_ADDRESS):
+            sysadmin.failed("1.2.3.4", "sysadmin")
+        staff.succeeded("1.2.3.4", "sysadmin")
+        self.assertGreater(sysadmin.retry_after("1.2.3.4", "sysadmin"), 0)
+        self.assertEqual(staff.retry_after("1.2.3.4", "cashier"), 0)
 
 
 class PasswordChangeSignsOutTest(unittest.TestCase):

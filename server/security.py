@@ -167,4 +167,33 @@ class LoginThrottle:
             self._failures.pop(self._limits(address, account)[1][0], None)
 
 
+class SysadminThrottle(LoginThrottle):
+    """The sys admin link's own attempt limit, apart from the staff login.
+
+    Its sign-in is a password alone, so besides a per-address limit it has a
+    site-wide one: after MAX_GLOBAL wrong passwords from anywhere within the
+    window, sys admin sign-in pauses for everyone. Guessing spread over many
+    addresses is stopped too; staff sign-in is not affected.
+    """
+
+    MAX_PER_ADDRESS = 5
+    MAX_GLOBAL = 25
+
+    def _limits(self, address: str, account: str) -> list[tuple[str, int]]:
+        return [
+            (f"addr:{address}", self.MAX_PER_ADDRESS),
+            ("all", self.MAX_GLOBAL),
+        ]
+
+    def _limit_for(self, key: str) -> int:
+        return self.MAX_GLOBAL if key == "all" else self.MAX_PER_ADDRESS
+
+    def succeeded(self, address: str, account: str) -> None:
+        """The right password clears that address's count (the site-wide
+        count runs out on its own)."""
+        with self._lock:
+            self._failures.pop(f"addr:{address}", None)
+
+
 login_throttle = LoginThrottle()
+sysadmin_throttle = SysadminThrottle()
