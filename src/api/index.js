@@ -141,6 +141,16 @@ export const downloadBackup = (from, to) =>
   downloadFile('/api/backup', from && to ? { from, to } : {}, 'backup.json.gz');
 
 /**
+ * Sys admin only: load a backup file back. Missing records come back;
+ * nothing that exists now is deleted. Returns counts per collection.
+ */
+export const restoreBackup = (file) => {
+  const form = new FormData();
+  form.append('file', file);
+  return client.post('/api/backup/restore', form).then((r) => r.data);
+};
+
+/**
  * The sales workbook for a date range. Built by the server from every bill
  * in the range, not from the page's already-loaded list, so a long range
  * cannot be silently truncated.

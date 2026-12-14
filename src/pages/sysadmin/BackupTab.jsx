@@ -1,13 +1,12 @@
 import { useState } from 'react';
-import { Download } from 'lucide-react';
+import { Download, Upload } from 'lucide-react';
 import { downloadBackup } from '../../api';
 import { errorMessage } from '../../api/client';
 import { useNotify } from '../../components/notifications/notification-context';
 import { saveBlob } from '../../utils/download';
+import { rangeProblem } from '../../utils/dateRange';
 import { toDateInput } from '../../utils/format';
-
-const ALL = 'all';
-const RANGE = 'range';
+import RestoreSection from './RestoreSection';
 
 const firstOfMonth = () => {
   const today = new Date();
@@ -15,34 +14,47 @@ const firstOfMonth = () => {
 };
 
 /**
- * Sys admin -> Backup: download the database as one file, with every bill
- * or only the bills of a date range (the menu, settings and accounts are
- * always included in full).
+ * Sys admin -> Backup: download the database as one file with the bills of
+ * a date range of up to 6 months (the menu, settings and accounts are always
+ * included in full), and restore one.
  */
 export default function BackupTab({ onBusy }) {
-  const [scope, setScope] = useState(ALL);
+  const [busy, setBusyState] = useState(false);
+  const setBusy = (value) => { setBusyState(value); onBusy(value); };
+
+  return (
+    <div className="mgmt-users">
+      <section>
+        <h3 className="mgmt-section-title"><Download size={17} aria-hidden="true" /> Download a backup</h3>
+        <DownloadSection busy={busy} setBusy={setBusy} />
+      </section>
+      <section>
+        <h3 className="mgmt-section-title"><Upload size={17} aria-hidden="true" /> Restore from a backup</h3>
+        <RestoreSection busy={busy} setBusy={setBusy} />
+      </section>
+    </div>
+  );
+}
+
+function DownloadSection({ busy, setBusy }) {
   const [from, setFrom] = useState(firstOfMonth);
   const [to, setTo] = useState(() => toDateInput(new Date()));
-  const [busy, setBusy] = useState(false);
   const notify = useNotify();
 
   const download = async (event) => {
     event.preventDefault();
-    const ranged = scope === RANGE;
-    if (ranged && (!from || !to)) { notify('Pick both dates.', 'error'); return; }
-    if (ranged && from > to) { notify('The start date must be on or before the end date.', 'error'); return; }
+    const problem = rangeProblem(from, to);
+    if (problem) { notify(problem, 'error'); return; }
 
     setBusy(true);
-    onBusy(true);
     try {
-      const { blob, filename } = ranged ? await downloadBackup(from, to) : await downloadBackup();
+      const { blob, filename } = await downloadBackup(from, to);
       saveBlob(blob, filename);
       notify(`Backup saved: ${filename}`, 'success');
     } catch (err) {
       notify(errorMessage(err, 'Could not make the backup'), 'error');
     } finally {
       setBusy(false);
-      onBusy(false);
     }
   };
 
@@ -52,37 +64,24 @@ export default function BackupTab({ onBusy }) {
         <li>Menu items, categories and their order</li>
         <li>Restaurant details and settings</li>
         <li>All accounts (with their password data)</li>
-        <li>Bills: all of them, or only those between two dates</li>
+        <li>Bills between the two dates below (up to 6 months at a time)</li>
       </ul>
 
-      <fieldset className="sys-choice" disabled={busy}>
-        <legend>Bills to include</legend>
-        <label>
-          <input type="radio" name="backup-scope" value={ALL} checked={scope === ALL} onChange={() => setScope(ALL)} />
-          All bills (the last 18 months)
-        </label>
-        <label>
-          <input type="radio" name="backup-scope" value={RANGE} checked={scope === RANGE} onChange={() => setScope(RANGE)} />
-          Only bills between two dates
-        </label>
-      </fieldset>
-
-      {scope === RANGE && (
-        <div className="mgmt-grid">
-          <div className="mgmt-field">
-            <label htmlFor="backup-from">From</label>
-            <input id="backup-from" type="date" value={from} max={to} onChange={(e) => setFrom(e.target.value)} disabled={busy} />
-          </div>
-          <div className="mgmt-field">
-            <label htmlFor="backup-to">To</label>
-            <input id="backup-to" type="date" value={to} min={from} onChange={(e) => setTo(e.target.value)} disabled={busy} />
-          </div>
+      <div className="mgmt-grid">
+        <div className="mgmt-field">
+          <label htmlFor="backup-from">From</label>
+          <input id="backup-from" type="date" value={from} max={to} onChange={(e) => setFrom(e.target.value)} disabled={busy} />
         </div>
-      )}
+        <div className="mgmt-field">
+          <label htmlFor="backup-to">To</label>
+          <input id="backup-to" type="date" value={to} min={from} onChange={(e) => setTo(e.target.value)} disabled={busy} />
+        </div>
+      </div>
 
       <p className="mgmt-hint">
         The file is compressed (.json.gz) and contains password data, so keep it somewhere private,
-        such as your own Google Drive. Download a full backup at least once a week.
+        such as your own Google Drive. Download a backup at least once a week; bills are kept 18 months,
+        so three 6-month backups cover all of them.
       </p>
       <div className="mgmt-actions">
         <button type="submit" className="mgmt-btn mgmt-btn-primary" disabled={busy}>

@@ -4,6 +4,7 @@ import { downloadSalesWorkbook } from '../../api';
 import { errorMessage } from '../../api/client';
 import { useNotify } from '../../components/notifications/notification-context';
 import { saveBlob } from '../../utils/download';
+import { rangeProblem } from '../../utils/dateRange';
 import { toDateInput } from '../../utils/format';
 
 const firstOfMonth = () => {
@@ -23,8 +24,8 @@ export default function ReportsTab({ onBusy }) {
 
   const download = async (event) => {
     event.preventDefault();
-    if (!from || !to) { notify('Pick both dates.', 'error'); return; }
-    if (from > to) { notify('The start date must be on or before the end date.', 'error'); return; }
+    const problem = rangeProblem(from, to);
+    if (problem) { notify(problem, 'error'); return; }
     setBusy(true);
     onBusy(true);
     try {
@@ -52,7 +53,8 @@ export default function ReportsTab({ onBusy }) {
         </div>
       </div>
       <p className="mgmt-hint">
-        The Excel file has a summary, daily sales, payments, order types, item sales and every bill in the range.
+        Up to 6 months at a time. The Excel file has a summary, daily sales, payments, order types,
+        item sales and every bill in the range.
       </p>
       <div className="mgmt-actions">
         <button type="submit" className="mgmt-btn mgmt-btn-primary" disabled={busy}>

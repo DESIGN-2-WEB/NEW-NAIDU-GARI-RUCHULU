@@ -73,10 +73,10 @@ class BackupRangeTest(unittest.TestCase):
         with Flask(__name__).test_request_context("/api/backup" + query):
             return _bill_range()
 
-    def test_no_dates_means_every_bill(self):
-        bills_filter, _, span = self._range("")
-        self.assertEqual(bills_filter, {})
-        self.assertIsNone(span)
+    def test_six_months_is_the_most(self):
+        self._range("?from=2026-07-01&to=2026-12-31")  # 184 days: allowed
+        with self.assertRaises(ValueError):
+            self._range("?from=2026-06-30&to=2026-12-31")  # 185 days
 
     def test_a_range_covers_whole_local_days(self):
         bills_filter, name, span = self._range("?from=2026-12-08&to=2026-12-14")
@@ -88,7 +88,7 @@ class BackupRangeTest(unittest.TestCase):
         self.assertEqual(span, {"from": "2026-12-08", "to": "2026-12-14"})
 
     def test_bad_ranges_are_refused(self):
-        for query in ("?from=2026-12-14&to=2026-12-01", "?from=2026-12-14", "?from=14-12-2026&to=2026-12-14"):
+        for query in ("", "?from=2026-12-14&to=2026-12-01", "?from=2026-12-14", "?from=14-12-2026&to=2026-12-14"):
             with self.assertRaises(ValueError, msg=query):
                 self._range(query)
 

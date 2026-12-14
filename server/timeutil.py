@@ -23,6 +23,19 @@ def parse_day(value: str | None, name: str) -> date:
         raise ValueError(f"'{name}' must be a date in YYYY-MM-DD form") from exc
 
 
+# The longest range one report or backup may cover: 6 months (184 days, so
+# 1 Jul - 31 Dec fits). Keeps every download small and quick for the server.
+MAX_RANGE_DAYS = 184
+
+
+def check_range(date_from: date, date_to: date) -> None:
+    """ValueError if the range is reversed or longer than MAX_RANGE_DAYS."""
+    if date_from > date_to:
+        raise ValueError("'from' must be on or before 'to'")
+    if (date_to - date_from).days + 1 > MAX_RANGE_DAYS:
+        raise ValueError("Pick at most 6 months at a time")
+
+
 def local_days(date_from: date, date_to: date) -> tuple[datetime, datetime]:
     """Start and end of a range of the restaurant's local days, for comparing
     with stored times: 1 Sept to 30 Sept is 1 Sept 00:00 IST up to (not

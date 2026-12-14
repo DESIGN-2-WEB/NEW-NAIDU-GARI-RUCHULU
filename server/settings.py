@@ -60,6 +60,13 @@ class SettingsMissing(RuntimeError):
     """The settings document has not been created yet."""
 
 
+def forget_cache() -> None:
+    """Read the settings from the database again on the next get() (after
+    they were changed outside this module, e.g. by a restore)."""
+    global _cache
+    _cache = None
+
+
 def get() -> dict:
     """The current settings (cached for CACHE_SECONDS)."""
     global _cache

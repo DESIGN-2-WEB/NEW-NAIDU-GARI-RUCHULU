@@ -9,6 +9,7 @@ import AnalyticsCharts from './AnalyticsCharts';
 import AnalyticsStats from './AnalyticsStats';
 import AnalyticsTables from './AnalyticsTables';
 import { saveBlob } from '../../../utils/download';
+import { rangeProblem } from '../../../utils/dateRange';
 import { toDateInput } from '../../../utils/format';
 import useSalesStats from './useSalesStats';
 import './analytics.css';
@@ -88,8 +89,8 @@ export default function AnalyticsDashboard() {
   const stats = useSalesStats(bills, { mode, customDate, rangeFrom, rangeTo }, menuItems);
 
   const exportReport = async () => {
-    if (!downloadFrom || !downloadTo) { notify('Pick both dates.', 'error'); return; }
-    if (downloadFrom > downloadTo) { notify('The From date must come first.', 'error'); return; }
+    const problem = rangeProblem(downloadFrom, downloadTo);
+    if (problem) { notify(problem, 'error'); return; }
 
     setDownloading(true);
     try {

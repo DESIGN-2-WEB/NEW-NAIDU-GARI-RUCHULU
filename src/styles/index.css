@@ -3647,3 +3647,23 @@ header.header .billing-portal-heading h3 {
   letter-spacing: 0;
 }
 
+
+/* --- scrollbars ------------------------------------------------------------
+   Thin, in the theme's colours, everywhere in the app (instead of the
+   browser's grey bars). Places that hide their bar (dialogs, the
+   Management section bar on phones) keep doing so. */
+*{
+scrollbar-width:thin;
+scrollbar-color:var(--gold-dark) transparent
+}
+*::-webkit-scrollbar{
+width:8px;
+height:8px
+}
+*::-webkit-scrollbar-track{
+background:transparent
+}
+*::-webkit-scrollbar-thumb{
+background:var(--gold-dark);
+border-radius:10px
+}

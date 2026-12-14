@@ -449,6 +449,11 @@
     grid-auto-columns: 1fr;
     padding: 6px;
     overflow-x: auto;
+    /* Still scrolls sideways by swipe or wheel; the bar itself is hidden. */
+    scrollbar-width: none;
+  }
+  .mgmt-nav::-webkit-scrollbar {
+    display: none;
   }
   .mgmt-nav-item {
     justify-content: center;
