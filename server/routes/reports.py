@@ -1,17 +1,15 @@
 """Downloadable reports."""
 
 import logging
-from datetime import date, datetime, time, timedelta
+import re
 
 from flask import Blueprint, Response, request
-
-import re
 
 from server import db, settings
 from server.roles import ADMIN
 from server.api import fail, handle_errors, roles_required
 from server.reports import build_sales_workbook
-from server.timeutil import LOCAL_TZ
+from server.timeutil import local_days, parse_day
 
 logger = logging.getLogger(__name__)
 
@@ -24,15 +22,6 @@ XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 MAX_RANGE_DAYS = 366
 
 
-def _parse_day(value: str | None, name: str) -> date:
-    if not value:
-        raise ValueError(f"'{name}' is required (YYYY-MM-DD)")
-    try:
-        return date.fromisoformat(value)
-    except ValueError as exc:
-        raise ValueError(f"'{name}' must be a date in YYYY-MM-DD form") from exc
-
-
 @bp.get("/sales.xlsx")
 @roles_required(ADMIN)
 @handle_errors
@@ -43,8 +32,8 @@ def sales_workbook(user):
     covers 1 Sept 00:00 IST to 30 Sept 23:59 IST.
     """
     try:
-        date_from = _parse_day(request.args.get("from"), "from")
-        date_to = _parse_day(request.args.get("to"), "to")
+        date_from = parse_day(request.args.get("from"), "from")
+        date_to = parse_day(request.args.get("to"), "to")
     except ValueError as exc:
         return fail(str(exc), 400)
 
@@ -53,8 +42,7 @@ def sales_workbook(user):
     if (date_to - date_from).days > MAX_RANGE_DAYS:
         return fail(f"The range can cover at most {MAX_RANGE_DAYS} days", 400)
 
-    start = datetime.combine(date_from, time.min, tzinfo=LOCAL_TZ)
-    end = datetime.combine(date_to + timedelta(days=1), time.min, tzinfo=LOCAL_TZ)
+    start, end = local_days(date_from, date_to)
 
     bills = list(
         db.bills.find(

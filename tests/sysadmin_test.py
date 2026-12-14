@@ -4,11 +4,14 @@
 """
 
 import unittest
+from datetime import datetime, timezone
 from unittest import mock
 
 from cryptography.fernet import Fernet
+from flask import Flask
 
 from server import security
+from server.routes.backup import _bill_range
 from server.roles import ADMIN, CASHIER, SYSADMIN, can_manage, granted
 
 
@@ -63,6 +66,31 @@ class ViewablePasswordTest(unittest.TestCase):
             self.assertTrue(security.verify_password("secret-123", fields["password"]))
             self.assertEqual(security.open_password(fields["passwordSealed"]), "secret-123")
             self.assertIn("passwordChangedAt", fields)
+
+
+class BackupRangeTest(unittest.TestCase):
+    def _range(self, query):
+        with Flask(__name__).test_request_context("/api/backup" + query):
+            return _bill_range()
+
+    def test_no_dates_means_every_bill(self):
+        bills_filter, _, span = self._range("")
+        self.assertEqual(bills_filter, {})
+        self.assertIsNone(span)
+
+    def test_a_range_covers_whole_local_days(self):
+        bills_filter, name, span = self._range("?from=2026-12-08&to=2026-12-14")
+        start, end = bills_filter["createdAt"]["$gte"], bills_filter["createdAt"]["$lt"]
+        # 8 Dec 00:00 IST is 7 Dec 18:30 UTC; the range ends at 15 Dec 00:00 IST.
+        self.assertEqual(start.astimezone(timezone.utc), datetime(2026, 12, 7, 18, 30, tzinfo=timezone.utc))
+        self.assertEqual(end.astimezone(timezone.utc), datetime(2026, 12, 14, 18, 30, tzinfo=timezone.utc))
+        self.assertEqual(name, "2026-12-08_to_2026-12-14")
+        self.assertEqual(span, {"from": "2026-12-08", "to": "2026-12-14"})
+
+    def test_bad_ranges_are_refused(self):
+        for query in ("?from=2026-12-14&to=2026-12-01", "?from=2026-12-14", "?from=14-12-2026&to=2026-12-14"):
+            with self.assertRaises(ValueError, msg=query):
+                self._range(query)
 
 
 if __name__ == "__main__":

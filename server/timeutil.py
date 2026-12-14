@@ -6,11 +6,30 @@ timestamps all go through here rather than calling ``datetime.now()`` - which
 silently mixes naive local time with UTC-stored values.
 """
 
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, time, timedelta, timezone
 
 from server.config import config
 
 LOCAL_TZ = timezone(timedelta(minutes=config.TIMEZONE_OFFSET_MINUTES))
+
+
+def parse_day(value: str | None, name: str) -> date:
+    """A ``YYYY-MM-DD`` query value as a date; ValueError says what is wrong."""
+    if not value:
+        raise ValueError(f"'{name}' is required (YYYY-MM-DD)")
+    try:
+        return date.fromisoformat(value)
+    except ValueError as exc:
+        raise ValueError(f"'{name}' must be a date in YYYY-MM-DD form") from exc
+
+
+def local_days(date_from: date, date_to: date) -> tuple[datetime, datetime]:
+    """Start and end of a range of the restaurant's local days, for comparing
+    with stored times: 1 Sept to 30 Sept is 1 Sept 00:00 IST up to (not
+    including) 1 Oct 00:00 IST."""
+    start = datetime.combine(date_from, time.min, tzinfo=LOCAL_TZ)
+    end = datetime.combine(date_to + timedelta(days=1), time.min, tzinfo=LOCAL_TZ)
+    return start, end
 
 
 def utc_now() -> datetime:

@@ -103,31 +103,16 @@ export const fetchBills = () => client.get('/api/bills').then((r) => r.data.bill
 export const deleteBillPermanently = (id) =>
   client.delete(`/api/bill/${id}/permanent-delete`).then((r) => r.data);
 
-// ----------------------------------------------------------------- backup
-
-/** Sys admin only: the whole database as one compressed file. */
-export const downloadBackup = async () => {
-  const response = await client.get('/api/backup', { responseType: 'blob' });
-  const disposition = response.headers['content-disposition'] || '';
-  const match = disposition.match(/filename="?([^";]+)"?/i);
-  return { blob: response.data, filename: match ? match[1] : 'backup.json.gz' };
-};
-
-// ---------------------------------------------------------------- reports
+// ------------------------------------------------------------- downloads
 
 /**
- * The sales workbook for a date range, as a Blob ready to save.
- *
- * Built by the server from every bill in the range, not from the page's
- * already-loaded list, so a long range cannot be silently truncated.
+ * GET a file from the API as a Blob ready to save, with the file name the
+ * server gave it (or `fallbackName`).
  */
-export const downloadSalesWorkbook = async (from, to) => {
+async function downloadFile(url, params, fallbackName) {
   let response;
   try {
-    response = await client.get('/api/reports/sales.xlsx', {
-      params: { from, to },
-      responseType: 'blob',
-    });
+    response = await client.get(url, { params, responseType: 'blob' });
   } catch (err) {
     // With responseType 'blob' the JSON error body arrives as a Blob too;
     // unwrap it so the UI can show "No bills in that date range" rather than
@@ -145,8 +130,20 @@ export const downloadSalesWorkbook = async (from, to) => {
 
   const disposition = response.headers['content-disposition'] || '';
   const match = disposition.match(/filename="?([^";]+)"?/i);
-  return {
-    blob: response.data,
-    filename: match ? match[1] : `Sales_${from}_to_${to}.xlsx`,
-  };
-};
+  return { blob: response.data, filename: match ? match[1] : fallbackName };
+}
+
+/**
+ * Sys admin only: the database as one compressed file. With from / to
+ * (YYYY-MM-DD) only the bills of those days are in it; the rest is complete.
+ */
+export const downloadBackup = (from, to) =>
+  downloadFile('/api/backup', from && to ? { from, to } : {}, 'backup.json.gz');
+
+/**
+ * The sales workbook for a date range. Built by the server from every bill
+ * in the range, not from the page's already-loaded list, so a long range
+ * cannot be silently truncated.
+ */
+export const downloadSalesWorkbook = (from, to) =>
+  downloadFile('/api/reports/sales.xlsx', { from, to }, `Sales_${from}_to_${to}.xlsx`);
