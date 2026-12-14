@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
-import { downloadSalesWorkbook, fetchBills, fetchMenuItems } from '../../../api';
+import { useEffect, useState } from 'react';
+import { downloadSalesWorkbook, fetchMenuItems } from '../../../api';
 import { errorMessage } from '../../../api/client';
 import CustomDatePicker from '../../../components/ui/CustomDatePicker';
 import { useNotify } from '../../../components/notifications/notification-context';
@@ -11,6 +11,7 @@ import AnalyticsTables from './AnalyticsTables';
 import { saveBlob } from '../../../utils/download';
 import { rangeProblem } from '../../../utils/dateRange';
 import { toDateInput } from '../../../utils/format';
+import useAnalyticsBills from './useAnalyticsBills';
 import useSalesStats from './useSalesStats';
 import './analytics.css';
 
@@ -23,9 +24,6 @@ const DATE_MODES = [
 ];
 
 export default function AnalyticsDashboard() {
-  const [bills, setBills] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
 
   const [mode, setMode] = useState('today');
   const [customDate, setCustomDate] = useState('');
@@ -42,30 +40,9 @@ export default function AnalyticsDashboard() {
   const [downloading, setDownloading] = useState(false);
   const notify = useNotify();
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      setBills(await fetchBills());
-      setError('');
-    } catch (err) {
-      setError(errorMessage(err, 'Could not load the bill history'));
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  /* After a delete the page must not flash back to "Loading analytics…" —
-     just refresh the data behind the visible UI. */
-  const refreshQuietly = useCallback(async () => {
-    try {
-      setBills(await fetchBills());
-      setError('');
-    } catch {
-      /* keep showing the previous list; the row action already reported */
-    }
-  }, []);
-
-  useEffect(() => { load(); }, [load]);
+  const { bills, loading, error, reload: load, refreshQuietly } = useAnalyticsBills(
+    { mode, customDate, rangeFrom, rangeTo }, notify,
+  );
 
   // Today's menu tells older bills (saved before items carried their
   // category) which category each item belongs to.

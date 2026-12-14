@@ -94,7 +94,9 @@ export const fetchNextBillNumber = () =>
 
 export const saveBill = (bill) => client.post('/api/bill', bill).then((r) => r.data);
 
-export const fetchBills = () => client.get('/api/bills').then((r) => r.data.bills || []);
+/** Bills of the restaurant's days from / to (YYYY-MM-DD, up to 6 months), newest first. */
+export const fetchBills = (from, to) =>
+  client.get('/api/bills', { params: { from, to } }).then((r) => r.data.bills || []);
 
 // Bills are addressed by their unique document id. Bill *numbers* restart at
 // 1 each morning, so hundreds of bills share one - addressing by number could

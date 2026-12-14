@@ -113,6 +113,12 @@ def create_app() -> Flask:
     register_blueprints(app)
 
     @app.after_request
+    def _compress(response):
+        from server.api import compress_json
+
+        return compress_json(response, request.headers.get("Accept-Encoding", ""))
+
+    @app.after_request
     def _security_headers(response):
         # The API answers JSON and files only: never framed, never sniffed.
         response.headers.setdefault("X-Content-Type-Options", "nosniff")

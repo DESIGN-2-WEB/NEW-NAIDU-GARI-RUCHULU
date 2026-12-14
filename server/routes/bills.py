@@ -11,7 +11,7 @@ from bson.objectid import ObjectId
 from pymongo import ReturnDocument
 
 from server.roles import ADMIN, ROLES
-from server.timeutil import as_utc, local_day_start, to_iso, utc_now
+from server.timeutil import as_utc, check_range, local_day_start, local_days, parse_day, to_iso, utc_now
 from server.validation import validate_bill
 
 logger = logging.getLogger(__name__)
@@ -108,17 +108,34 @@ def save_bill(user):
     )
 
 
+def bills_query(args) -> tuple[dict, int]:
+    """The filter and cap for GET /api/bills. With ``from`` and ``to``
+    (the restaurant's days, at most 6 months) every bill of those days and no
+    cap; otherwise the newest bills up to ``limit``. Raises ValueError for a
+    bad range."""
+    query: dict = {"deleted": {"$ne": True}}
+    if args.get("from") or args.get("to"):
+        date_from = parse_day(args.get("from"), "from")
+        date_to = parse_day(args.get("to"), "to")
+        check_range(date_from, date_to)
+        start, end = local_days(date_from, date_to)
+        query["createdAt"] = {"$gte": start, "$lt": end}
+        return query, 0  # 0 = no cap: the range already bounds it
+    days = args.get("days", type=int)
+    if days:
+        query["createdAt"] = {"$gte": local_day_start(days_ago=days)}
+    return query, min(args.get("limit", type=int) or 1000, MAX_PAGE_SIZE)
+
+
 @bp.get("/bills")
 @roles_required(*ROLES)
 @handle_errors
 def list_bills(user):
-    """The bill register, newest first."""
-    limit = min(request.args.get("limit", type=int) or 1000, MAX_PAGE_SIZE)
-    days = request.args.get("days", type=int)
-
-    query: dict = {"deleted": {"$ne": True}}
-    if days:
-        query["createdAt"] = {"$gte": local_day_start(days_ago=days)}
+    """The bill register, newest first; Analytics asks for just the days it shows."""
+    try:
+        query, limit = bills_query(request.args)
+    except ValueError as exc:
+        return fail(str(exc), 400)
     for field, arg in (("payment", "payment"), ("orderType", "orderType")):
         value = request.args.get(arg)
         if value:

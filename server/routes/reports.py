@@ -8,7 +8,6 @@ from flask import Blueprint, Response, request
 from server import db, settings
 from server.roles import ADMIN
 from server.api import fail, handle_errors, roles_required
-from server.reports import build_sales_workbook
 from server.timeutil import check_range, local_days, parse_day
 
 logger = logging.getLogger(__name__)
@@ -46,6 +45,10 @@ def sales_workbook(user):
         return fail("No bills in that date range", 404)
 
     current = settings.get()
+    # Imported here: the Excel library takes ~0.4 s to load, which every
+    # cold start of the API would otherwise pay even when no report is made.
+    from server.reports import build_sales_workbook
+
     payload = build_sales_workbook(bills, date_from, date_to, current)
     # The settings' title, e.g. "My Restaurant" -> "My-Restaurant-Sales_…"
     prefix = re.sub(r"[^A-Za-z0-9]+", "-", current.get("title", "")).strip("-")

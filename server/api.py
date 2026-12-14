@@ -1,6 +1,7 @@
 """Shared HTTP helpers: response envelope and role-based access control."""
 
 import functools
+import gzip
 import logging
 import time
 from datetime import datetime, timezone
@@ -15,6 +16,28 @@ from server.roles import granted
 from server.settings import SettingsMissing
 
 logger = logging.getLogger(__name__)
+
+
+# Smaller JSON answers are not worth compressing.
+COMPRESS_MIN_BYTES = 1024
+
+
+def compress_json(response, accept_encoding: str):
+    """Send a JSON answer gzip-compressed when the browser accepts it. A month
+    of bills shrinks about tenfold, so Analytics loads far faster on a phone
+    and stays well under the host's 4.5 MB answer limit."""
+    if (
+        response.mimetype == "application/json"
+        and not response.direct_passthrough
+        and "gzip" in accept_encoding
+        and "Content-Encoding" not in response.headers
+    ):
+        data = response.get_data()
+        if len(data) >= COMPRESS_MIN_BYTES:
+            response.set_data(gzip.compress(data, compresslevel=6))
+            response.headers["Content-Encoding"] = "gzip"
+            response.headers.add("Vary", "Accept-Encoding")
+    return response
 
 
 def ok(payload: dict | None = None, status: int = 200):
