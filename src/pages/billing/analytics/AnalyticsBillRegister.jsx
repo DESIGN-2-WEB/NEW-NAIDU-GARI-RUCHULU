@@ -57,6 +57,14 @@ export default function AnalyticsBillRegister({ bills = [], onRefresh, notify })
       : decorated;
 
     return [...filtered].sort((a, b) => {
+      // Bill numbers start again at 1 every day, so over several days the
+      // Bill No column sorts by day first and by number within the day;
+      // otherwise every day's #1 would sit together.
+      if (sort.field === 'token') {
+        const byDay = dayKey(a.createdAt).localeCompare(dayKey(b.createdAt));
+        const result = byDay || (a.token || 0) - (b.token || 0);
+        return sort.order === 'asc' ? result : -result;
+      }
       const left = sort.field === 'createdAt' ? new Date(a.createdAt).getTime() : a[sort.field];
       const right = sort.field === 'createdAt' ? new Date(b.createdAt).getTime() : b[sort.field];
       const result = typeof left === 'string' ? left.localeCompare(right) : (left || 0) - (right || 0);

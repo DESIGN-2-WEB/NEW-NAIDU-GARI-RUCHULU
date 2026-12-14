@@ -1,6 +1,7 @@
 """Login, token verification, logout and changing your own password."""
 
 import logging
+import os
 import re
 
 from flask import Blueprint, request
@@ -32,9 +33,17 @@ def _find_account(account: str) -> dict | None:
 
 
 def _client_address() -> str:
-    """The caller's address: the first hop the proxy (Vercel) recorded."""
-    route = request.access_route
-    return route[0] if route else (request.remote_addr or "unknown")
+    """The caller's address, for the sign-in attempt limit.
+
+    On Vercel the platform sets X-Real-IP (and rewrites X-Forwarded-For) to
+    the caller's real address, so a client cannot choose its own. Anywhere
+    else no proxy is trusted: the connection's own address is used, since a
+    forwarding header there could be typed by the caller.
+    """
+    if os.getenv("VERCEL"):
+        route = request.access_route
+        return request.headers.get("X-Real-IP") or (route[-1] if route else "unknown")
+    return request.remote_addr or "unknown"
 
 
 @bp.get("/accounts")

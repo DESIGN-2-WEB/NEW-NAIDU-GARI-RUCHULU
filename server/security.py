@@ -54,8 +54,9 @@ class LoginThrottle:
     MAX_PER_ACCOUNT = 5
     MAX_PER_ADDRESS = 20
     # Memory bound: account names are cut to this length, and the table holds
-    # at most MAX_KEYS entries (expired ones are swept first, then the oldest
-    # are dropped), so a flood of made-up names cannot grow it without limit.
+    # about MAX_KEYS entries: expired ones are swept first, then the oldest
+    # entries that are *not* locked out. A lockout still in its window is never
+    # dropped to make room, so flooding the table cannot lift one.
     MAX_ACCOUNT_CHARS = 254
     MAX_KEYS = 10_000
 
@@ -96,14 +97,18 @@ class LoginThrottle:
             if len(self._failures) > self.MAX_KEYS:
                 self._shrink(now)
 
+    def _limit_for(self, key: str) -> int:
+        return self.MAX_PER_ADDRESS if key.startswith("addr:") else self.MAX_PER_ACCOUNT
+
     def _shrink(self, now: float) -> None:
-        """Drop expired entries; if still over MAX_KEYS, drop the oldest."""
+        """Drop expired entries; if still over MAX_KEYS, drop the oldest
+        entries that are not locked out (locked ones always stay)."""
         for key in list(self._failures):
             self._recent(key, now)
         excess = len(self._failures) - self.MAX_KEYS
         if excess > 0:
-            oldest = sorted(self._failures, key=lambda k: self._failures[k][-1])[:excess]
-            for key in oldest:
+            unlocked = [k for k, stamps in self._failures.items() if len(stamps) < self._limit_for(k)]
+            for key in sorted(unlocked, key=lambda k: self._failures[k][-1])[:excess]:
                 del self._failures[key]
 
     def succeeded(self, address: str, account: str) -> None:

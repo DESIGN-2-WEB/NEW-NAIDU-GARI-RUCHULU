@@ -55,6 +55,15 @@ class LoginThrottleTest(unittest.TestCase):
         self.assertLessEqual(len(throttle._failures), throttle.MAX_KEYS)
         self.assertTrue(all(len(key) < 300 for key in throttle._failures))
 
+    def test_flooding_cannot_lift_a_lockout(self):
+        throttle = LoginThrottle()
+        throttle.MAX_KEYS = 50
+        for _ in range(LoginThrottle.MAX_PER_ACCOUNT):
+            throttle.failed("1.2.3.4", "admin")
+        for n in range(500):
+            throttle.failed(f"10.0.{n // 256}.{n % 256}", f"junk{n}")
+        self.assertGreater(throttle.retry_after("1.2.3.4", "admin"), 0)
+
     def test_failures_expire_after_the_window(self):
         throttle = LoginThrottle()
         start = time.monotonic()
