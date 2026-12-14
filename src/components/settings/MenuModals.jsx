@@ -59,8 +59,26 @@ function validateGroup({ name, category, sizes, imageUrl }) {
   return '';
 }
 
-/** Rows of size-name + price for group-priced items (solo / duo / …). */
-function GroupSizesField({ sizes, onChange, disabled }) {
+/** The size rows that hold something: a blank extra row is ignored. */
+const filledSizes = (sizes) => sizes.filter((s) => s.label.trim() || String(s.price).trim());
+
+/** "₹120" or "₹120 – ₹260" for the preview card of an item with sizes. */
+function sizesPriceLabel(sizes) {
+  const values = filledSizes(sizes).map((s) => Number(s.price)).filter((n) => n > 0);
+  if (values.length === 0) return rupees(0);
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  return min === max ? rupees(min) : `${rupees(min)} – ${rupees(max)}`;
+}
+
+/**
+ * Rows of size-name + price for group-priced items (solo / duo / …).
+ *
+ * With `singleAsPrice`, one row is shown as a plain price box with no size
+ * name, so an ordinary item needs only a name and a price; adding a second
+ * size turns the rows into a size list and the item into a group item.
+ */
+function GroupSizesField({ sizes, onChange, disabled, singleAsPrice = false }) {
   const guardNumber = useNumberGuard();
   const update = (idx, field, value) =>
     onChange(sizes.map((s, i) => (i === idx ? { ...s, [field]: value } : s)));
@@ -72,11 +90,14 @@ function GroupSizesField({ sizes, onChange, disabled }) {
   };
   const remove = (idx) => onChange(sizes.filter((_, i) => i !== idx));
   const add = () => onChange([...sizes, { ...EMPTY_SIZE }]);
+  const priceOnly = singleAsPrice && sizes.length === 1;
 
   return (
     <div className="group-sizes-editor">
       <div className="group-sizes-head">
-        <label>Sizes and prices *</label>
+        <label htmlFor={priceOnly ? 'menu-item-price' : undefined}>
+          {priceOnly ? 'Price (₹) *' : 'Sizes and prices *'}
+        </label>
         <button type="button" className="group-size-add-btn" onClick={add} disabled={disabled}>
           + Add size
         </button>
@@ -85,40 +106,51 @@ function GroupSizesField({ sizes, onChange, disabled }) {
         <div className="field-note">Add at least one size, e.g. Solo — 299.</div>
       )}
       {sizes.map((row, idx) => (
-        <div key={idx} className="group-size-row">
+        <div key={idx} className={`group-size-row${priceOnly ? ' is-single' : ''}`}>
+          {!priceOnly && (
+            <input
+              type="text"
+              value={row.label}
+              onChange={(e) => update(idx, 'label', e.target.value)}
+              placeholder="Size name (e.g. solo)"
+              disabled={disabled}
+            />
+          )}
           <input
-            type="text"
-            value={row.label}
-            onChange={(e) => update(idx, 'label', e.target.value)}
-            placeholder="Size name (e.g. solo)"
-            disabled={disabled}
-          />
-          <input
+            id={priceOnly ? 'menu-item-price' : undefined}
             type="number"
             min="1"
             step="0.01"
             value={row.price}
             onChange={(e) => updatePrice(idx, row, e.target.value)}
-            placeholder="Price ₹"
+            placeholder={priceOnly ? 'e.g. 150' : 'Price ₹'}
             disabled={disabled}
           />
-          <button
-            type="button"
-            className="group-size-remove-btn"
-            onClick={() => remove(idx)}
-            disabled={disabled || sizes.length <= 1}
-            aria-label={`Remove size ${row.label || idx + 1}`}
-          >
-            ✕
-          </button>
+          {!priceOnly && (
+            <button
+              type="button"
+              className="group-size-remove-btn"
+              onClick={() => remove(idx)}
+              disabled={disabled || sizes.length <= 1}
+              aria-label={`Remove size ${row.label || idx + 1}`}
+            >
+              ✕
+            </button>
+          )}
         </div>
       ))}
+      {singleAsPrice && (
+        <div className="field-note">
+          {priceOnly
+            ? 'Sold in sizes (e.g. solo / duo / family)? Tap + Add size.'
+            : 'More than one size: this item is saved as a group item.'}
+        </div>
+      )}
     </div>
   );
 }
 
 export function AddMenuItemModal({ onClose, categories = [], onRefresh }) {
-  const [mode, setMode] = useState('single');
   const [form, setForm] = useState(EMPTY);
   const [sizes, setSizes] = useState([{ ...EMPTY_SIZE }]);
   const [busy, setBusy] = useState(false);
@@ -129,9 +161,11 @@ export function AddMenuItemModal({ onClose, categories = [], onRefresh }) {
     setForm((prev) => (prev.category || categories.length === 0 ? prev : { ...prev, category: categories[0] }));
   }, [categories]);
 
-  const switchMode = (next) => {
-    setMode(next);
-  };
+  // One form for every item: a single price is an ordinary item, two or more
+  // sizes make it a group item. Blank extra rows do not count.
+  const filled = filledSizes(sizes);
+  const isGroup = filled.length > 1;
+  const singlePrice = (filled[0] || sizes[0] || EMPTY_SIZE).price;
 
   const submit = async (event) => {
     event.preventDefault();
@@ -141,27 +175,25 @@ export function AddMenuItemModal({ onClose, categories = [], onRefresh }) {
     data.append('category', form.category);
     if (form.imageUrl.trim()) data.append('image_url', form.imageUrl.trim());
 
-    if (mode === 'group') {
+    if (isGroup) {
       const message = validateGroup({ ...form, sizes });
       if (message) { notify(message, 'error'); return; }
       const prices = {};
-      for (const s of sizes) {
-        if (s.label.trim() || String(s.price).trim()) prices[s.label.trim()] = Number(s.price);
-      }
+      for (const s of filled) prices[s.label.trim()] = Number(s.price);
       data.append('is_group', 'true');
       data.append('group_prices', JSON.stringify(prices));
     } else {
-      const message = validate(form);
+      const message = validate({ ...form, price: singlePrice });
       if (message) { notify(message, 'error'); return; }
-      data.append('price', String(Number(form.price)));
+      data.append('price', String(Number(singlePrice)));
     }
 
     setBusy(true);
     try {
       await createMenuItem(data);
       await onRefresh();
-      // Stay open for the next item: same category and mode, empty fields.
-      notify(`"${form.name.trim()}" added to the menu.`, 'success');
+      // Stay open for the next item: same category, empty fields.
+      notify(`"${form.name.trim()}" added to the menu${isGroup ? ' as a group item' : ''}.`, 'success');
       setForm((prev) => ({ ...EMPTY, category: prev.category }));
       setSizes([{ ...EMPTY_SIZE }]);
       focusName();
@@ -172,42 +204,17 @@ export function AddMenuItemModal({ onClose, categories = [], onRefresh }) {
     }
   };
 
-  const isGroup = mode === 'group';
-
   return (
     <ModalShell title="Add menu item" onClose={onClose} busy={busy} size="menu-modal-content">
       <form onSubmit={submit} noValidate>
-        <div className="add-menu-tabs" role="tablist">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={!isGroup}
-            className={`add-menu-tab ${!isGroup ? 'active' : ''}`}
-            onClick={() => switchMode('single')}
-            disabled={busy}
-          >
-            Single item
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={isGroup}
-            className={`add-menu-tab ${isGroup ? 'active' : ''}`}
-            onClick={() => switchMode('group')}
-            disabled={busy}
-          >
-            Group item (sizes)
-          </button>
-        </div>
-
         <MenuItemFields
-          value={form}
-          onChange={setForm}
+          value={{ ...form, price: singlePrice }}
+          onChange={({ price: _price, ...next }) => setForm(next)}
           categories={categories}
           disabled={busy}
-          priceField={!isGroup}
-          sizesSlot={<GroupSizesField sizes={sizes} onChange={setSizes} disabled={busy} />}
-          previewPriceLabel={isGroup ? 'Group' : undefined}
+          priceField={false}
+          sizesSlot={<GroupSizesField sizes={sizes} onChange={setSizes} disabled={busy} singleAsPrice />}
+          previewPriceLabel={isGroup ? sizesPriceLabel(sizes) : undefined}
         />
 
         <div className="modal-actions">

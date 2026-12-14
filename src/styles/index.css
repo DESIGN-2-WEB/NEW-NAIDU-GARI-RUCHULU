@@ -400,16 +400,6 @@ position:fixed;
 top:0;
 left:0
 }
-.add-menu-tabs{
-gap:8px;
-margin:4px 0 12px;
-display:flex
-}
-.add-menu-tab{
-text-align:center;
-flex:1;
-padding:10px 8px
-}
 @media (width<=480px){
 .modal-content{
 width:94%;
@@ -418,14 +408,6 @@ padding:18px
 }
 .modal-header h2{
 font-size:18px
-}
-.add-menu-tabs{
-gap:6px;
-margin:2px 0 10px
-}
-.add-menu-tab{
-padding:8px 6px;
-font-size:12px
 }
 .form-group label{
 font-size:12px

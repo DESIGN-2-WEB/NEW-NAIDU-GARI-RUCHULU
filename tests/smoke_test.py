@@ -54,8 +54,8 @@ def check(label, condition, detail=""):
         print(f"  FAIL  {label}  {detail}")
 
 
-def login(email, password):
-    status, data = call("POST", "/api/auth/login", body={"email": email, "password": password})
+def login(account, password):
+    status, data = call("POST", "/api/auth/login", body={"account": account, "password": password})
     return data.get("token"), status, data
 
 
@@ -87,23 +87,28 @@ def run_smoke_test():
     login_accounts = data.get("accounts", [])
     check("login accounts load from database", status == 200 and len(login_accounts) >= 2)
     check("account list excludes password hashes", all("password" not in account for account in login_accounts))
+    check("account list shows no email addresses",
+          all("@" not in str(v) for account in login_accounts for v in account.values()))
 
     # The accounts come from the database: the first admin and the first cashier.
-    admin_email = next((a["value"] for a in login_accounts if a["role"] == "admin"), "")
-    cashier_email = next((a["value"] for a in login_accounts if a["role"] == "cashier"), "")
-    check("an admin and a cashier account exist", admin_email and cashier_email)
+    admin_account = next((a["value"] for a in login_accounts if a["role"] == "admin"), "")
+    cashier_account = next((a["value"] for a in login_accounts if a["role"] == "cashier"), "")
+    check("an admin and a cashier account exist", admin_account and cashier_account)
 
-    admin, status, data = login(admin_email, ADMIN_PASSWORD)
+    admin, status, data = login(admin_account, ADMIN_PASSWORD)
     check("admin logs in", status == 200 and admin, f"{status} {data}")
 
-    cashier, status, _ = login(cashier_email, STAFF_PASSWORD)
+    cashier, status, _ = login(cashier_account, STAFF_PASSWORD)
     check("cashier logs in", status == 200 and cashier)
 
-    status, data = login(admin_email, "wrong-password")[1:]
+    status, data = login(admin_account, "wrong-password")[1:]
     check("wrong password rejected", status == 401, str(status))
 
     status, data = call("GET", "/api/bills")
     check("unauthenticated request rejected", status == 401, str(status))
+
+    status, _ = call("GET", "/api/bill-number")
+    check("bill number needs sign-in", status == 401, str(status))
 
     status, data = call("GET", "/api/auth/verify", token=admin)
     check("token verifies", status == 200 and data.get("user", {}).get("role") == "admin")
@@ -189,6 +194,12 @@ def run_smoke_test():
 
     status, _ = call("DELETE", "/api/categories/custom", token=cashier)
     check("cashier cannot delete a category", status == 403, str(status))
+
+    status, _ = call("PUT", "/api/custom-items-order", token=cashier, body={"itemIds": []})
+    check("cashier cannot reorder menu items", status == 403, str(status))
+
+    status, _ = call("PUT", "/api/categories-order", token=cashier, body={"names": ["custom"]})
+    check("cashier cannot reorder categories", status == 403, str(status))
 
     print("\n== management ==")
     status, _ = call("PUT", "/api/settings", token=cashier, body={"owner": "x"})

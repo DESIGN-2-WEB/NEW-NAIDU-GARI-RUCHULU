@@ -4,7 +4,7 @@ import { useNotify } from '../notifications/notification-context';
 import { rupees } from '../../utils/format';
 import { bodyZoom, toCssPx } from '../../utils/zoom';
 import { cardImageProps } from './cardImage';
-import usePanelArrange from './usePanelArrange';
+import usePanelArrange, { useCategoryArrange } from './usePanelArrange';
 
 /**
  * Category tabs plus the menu grid for the billing portal.
@@ -132,28 +132,62 @@ function ArrangeCard({
   );
 }
 
+/**
+ * The card (Item view) or category button (Category view) that follows the
+ * pointer while it is dragged.
+ */
 function DragGhost({ dragState }) {
   if (!dragState) return null;
   const zoom = bodyZoom();
-  const imageProps = cardImageProps(dragState.item.imageUrl);
+  const { item } = dragState;
+  const box = {
+    left: `${toCssPx(dragState.clientX - dragState.offsetX, zoom)}px`,
+    top: `${toCssPx(dragState.clientY - dragState.offsetY, zoom)}px`,
+    width: `${toCssPx(dragState.width, zoom)}px`,
+    height: `${toCssPx(dragState.height, zoom)}px`,
+  };
+
+  if (item.isCategory) {
+    return createPortal(<div className="tab-drag-ghost" style={box}>{item.name}</div>, document.body);
+  }
+
+  const imageProps = cardImageProps(item.imageUrl);
   return createPortal(
     <div
       className="menu-item menu-item-arrange is-drag-ghost"
       {...imageProps}
-      style={{
-        ...(imageProps.style || {}),
-        left: `${toCssPx(dragState.clientX - dragState.offsetX, zoom)}px`,
-        top: `${toCssPx(dragState.clientY - dragState.offsetY, zoom)}px`,
-        width: `${toCssPx(dragState.width, zoom)}px`,
-        height: `${toCssPx(dragState.height, zoom)}px`,
-      }}
+      style={{ ...(imageProps.style || {}), ...box }}
     >
       <div className="menu-item-info">
-        <div className="item-name">{dragState.item.name}</div>
-        <div className="item-price">{priceLabel(dragState.item)}</div>
+        <div className="item-name">{item.name}</div>
+        <div className="item-price">{priceLabel(item)}</div>
       </div>
     </div>,
     document.body,
+  );
+}
+
+function ArrangeToolbar({ title, hint, onCancel, onSave, saving, hasChanges }) {
+  return (
+    <div className="arrange-toolbar" role="region" aria-label={title}>
+      <div className="arrange-toolbar-text">
+        <strong>{title}</strong>
+        <span>{hint}</span>
+      </div>
+      <div className="arrange-toolbar-actions">
+        <button type="button" className="arrange-btn" onClick={onCancel} disabled={saving}>
+          Cancel
+        </button>
+        <button
+          type="button"
+          className="arrange-btn arrange-btn-primary"
+          onClick={onSave}
+          disabled={saving || !hasChanges}
+        >
+          {saving ? 'Saving…' : 'Save order'}
+        </button>
+      </div>
+    </div>
   );
 }
 
@@ -165,33 +199,35 @@ export default function MenuBrowser({
   onSelect,
   loading,
   error,
-  panelView = false,
-  onClosePanelView,
+  itemView = false,
+  onCloseItemView,
+  categoryView = false,
+  onCloseCategoryView,
   onOrderSaved,
 }) {
-  const {
-    activeItems,
-    hasChanges,
-    savingOrder,
-    dragState,
-    moveEdge,
-    startDrag,
-    saveOrder,
-    cancelOrder,
-  } = usePanelArrange({
+  const itemArrange = usePanelArrange({
     items,
     activeCategory,
-    panelView,
-    onClosePanelView,
-    onOrderSaved,
+    active: itemView,
+    onClose: onCloseItemView,
+    onSaved: onOrderSaved,
+  });
+  const categoryArrange = useCategoryArrange({
+    categories,
+    active: categoryView,
+    onClose: onCloseCategoryView,
+    onSaved: onOrderSaved,
   });
 
+  const { activeItems } = itemArrange;
+  const tabs = categoryArrange.orderedCategories;
   const visible = useMemo(
     () => activeItems.filter((item) => item.category === activeCategory),
     [activeItems, activeCategory],
   );
-  const [tabsRef, tabColumns] = useTabColumns(categories.length);
+  const [tabsRef, tabColumns] = useTabColumns(tabs.length);
   const notify = useNotify();
+  const arranging = itemView || categoryView;
 
   // A menu that failed to load used to sit as red text in the grid. It is a
   // failure to report, so it goes to the toast stack; the grid keeps a quiet
@@ -201,9 +237,14 @@ export default function MenuBrowser({
   }, [error, notify]);
 
   return (
-    <div className={`left${panelView ? ' is-panel-view' : ''}`}>
-      <div className="tabs" role="tablist" ref={tabsRef} style={{ '--tab-columns': tabColumns }}>
-        {categories.map((category) => (
+    <div className="left">
+      <div
+        className={`tabs${categoryView ? ' is-arranging' : ''}`}
+        role={categoryView ? 'list' : 'tablist'}
+        ref={tabsRef}
+        style={{ '--tab-columns': tabColumns }}
+      >
+        {!categoryView && tabs.map((category) => (
           <button
             key={category}
             type="button"
@@ -215,60 +256,73 @@ export default function MenuBrowser({
             {category}
           </button>
         ))}
+        {/* Category view: the category buttons themselves are dragged. */}
+        {categoryView && tabs.map((category, idx) => (
+          <button
+            key={category}
+            type="button"
+            role="listitem"
+            data-arrange-id={category}
+            title="Drag to reorder"
+            aria-label={`${category}, position ${idx + 1} of ${tabs.length}`}
+            className={`tab-arrange${categoryArrange.dragState?.id === category ? ' is-drag-slot' : ''}`}
+            onPointerDown={(event) => categoryArrange.startDrag(
+              event,
+              { id: category, name: category, isCategory: true },
+              true,
+            )}
+          >
+            {category}
+          </button>
+        ))}
       </div>
 
-      {panelView && (
-        <div className="arrange-toolbar" role="region" aria-label="Panel view">
-          <div className="arrange-toolbar-text">
-            <strong>Panel view</strong>
-            <span>Drag cards to arrange like apps, or tap First / Last.</span>
-          </div>
-          <div className="arrange-toolbar-actions">
-            <button
-              type="button"
-              className="arrange-btn"
-              onClick={cancelOrder}
-              disabled={savingOrder}
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              className="arrange-btn arrange-btn-primary"
-              onClick={saveOrder}
-              disabled={savingOrder || !hasChanges}
-            >
-              {savingOrder ? 'Saving…' : 'Save order'}
-            </button>
-          </div>
-        </div>
+      {itemView && (
+        <ArrangeToolbar
+          title="Item view"
+          hint="Drag items into the order you want, or tap First / Last."
+          onCancel={itemArrange.cancelOrder}
+          onSave={itemArrange.saveOrder}
+          saving={itemArrange.savingOrder}
+          hasChanges={itemArrange.hasChanges}
+        />
+      )}
+      {categoryView && (
+        <ArrangeToolbar
+          title="Category view"
+          hint="Drag the category buttons above into the order you want."
+          onCancel={categoryArrange.cancel}
+          onSave={categoryArrange.save}
+          saving={categoryArrange.saving}
+          hasChanges={categoryArrange.hasChanges}
+        />
       )}
 
-      <div className="menu" id="menu" role={panelView ? 'list' : undefined}>
+      <div className="menu" id="menu" role={itemView ? 'list' : undefined} hidden={categoryView}>
         {loading && <div className="menu-message">Loading menu…</div>}
         {!loading && error && (
           <div className="menu-message">Menu unavailable. Reload the page to try again.</div>
         )}
-        {!loading && !error && visible.length === 0 && (
+        {!loading && !error && !categoryView && visible.length === 0 && (
           <div className="menu-message">No items in this category yet.</div>
         )}
-        {!loading && !error && !panelView && visible.map((item) => (
+        {!loading && !error && !arranging && visible.map((item) => (
           <MenuCard key={item.id} item={item} onSelect={onSelect} />
         ))}
-        {!loading && !error && panelView && visible.map((item, idx) => (
+        {!loading && !error && itemView && visible.map((item, idx) => (
           <ArrangeCard
             key={item.id}
             item={item}
             index={idx}
             total={visible.length}
-            isDragging={dragState?.id === item.id}
-            onMoveEdge={moveEdge}
-            onStartDrag={startDrag}
+            isDragging={itemArrange.dragState?.id === item.id}
+            onMoveEdge={itemArrange.moveEdge}
+            onStartDrag={itemArrange.startDrag}
           />
         ))}
       </div>
 
-      <DragGhost dragState={dragState} />
+      <DragGhost dragState={itemArrange.dragState || categoryArrange.dragState} />
     </div>
   );
 }

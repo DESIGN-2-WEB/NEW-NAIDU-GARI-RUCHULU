@@ -29,8 +29,10 @@ export default function SettingsDropdown({
   onAddMenu,
   onEditMenu,
   onDeleteMenu,
-  panelView = false,
-  onPanelView,
+  itemView = false,
+  onItemView,
+  categoryView = false,
+  onCategoryView,
 }) {
   const [openGroup, setOpenGroup] = useState(null);
   const [theme, setThemeState] = useState(() => activeTheme());
@@ -76,6 +78,14 @@ export default function SettingsDropdown({
                   onToggle={() => toggle('category')}
                 >
                   <MenuItem onClick={run(onAddCategory)}>Add category</MenuItem>
+                  {onCategoryView && (
+                    <MenuItem
+                      onClick={run(onCategoryView)}
+                      className={categoryView ? 'is-active' : ''}
+                    >
+                      Category view
+                    </MenuItem>
+                  )}
                   <MenuItem onClick={run(onDeleteCategory)} danger>Delete category</MenuItem>
                 </MenuGroup>
 
@@ -86,20 +96,19 @@ export default function SettingsDropdown({
                 >
                   <MenuItem onClick={run(onAddMenu)}>Add item</MenuItem>
                   <MenuItem onClick={run(onEditMenu)}>Edit item</MenuItem>
+                  {onItemView && (
+                    <MenuItem
+                      onClick={run(onItemView)}
+                      className={itemView ? 'is-active' : ''}
+                    >
+                      Item view
+                    </MenuItem>
+                  )}
                   <MenuItem onClick={run(onDeleteMenu)} danger>Delete item</MenuItem>
                 </MenuGroup>
 
                 <div className="menu-divider" />
               </>
-            )}
-
-            {onPanelView && (
-              <MenuItem
-                onClick={run(onPanelView)}
-                className={panelView ? 'is-active' : ''}
-              >
-                Panel view
-              </MenuItem>
             )}
 
             <MenuGroup

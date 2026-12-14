@@ -61,7 +61,9 @@ function BillingPortal() {
   const notify = useNotify();
 
   const [openModal, setOpenModal] = useState(NO_MODAL);
-  const [panelView, setPanelView] = useState(false);
+  // Item view or Category view: at most one arrangement is open at a time.
+  const [arrangeMode, setArrangeMode] = useState(null);
+  const toggleArrange = (mode) => setArrangeMode((current) => (current === mode ? null : mode));
 
   const [categories, setCategories] = useState([]);
   const [items, setItems] = useState([]);
@@ -106,13 +108,17 @@ function BillingPortal() {
         onAddMenu={() => setOpenModal('addMenu')}
         onEditMenu={() => setOpenModal('editMenu')}
         onDeleteMenu={() => setOpenModal('deleteMenu')}
-        panelView={panelView}
-        onPanelView={() => setPanelView((current) => !current)}
+        itemView={arrangeMode === 'items'}
+        onItemView={() => toggleArrange('items')}
+        categoryView={arrangeMode === 'categories'}
+        onCategoryView={() => toggleArrange('categories')}
       />
 
       <BillingDashboard
-        panelView={panelView}
-        onClosePanelView={() => setPanelView(false)}
+        itemView={arrangeMode === 'items'}
+        categoryView={arrangeMode === 'categories'}
+        onCloseArrange={() => setArrangeMode(null)}
+        onMenuChanged={loadCatalogue}
       />
 
       <footer className="page-footer" role="contentinfo">

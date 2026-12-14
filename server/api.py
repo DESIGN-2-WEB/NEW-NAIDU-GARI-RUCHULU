@@ -3,11 +3,12 @@
 import functools
 import logging
 import time
+from datetime import datetime, timezone
 
 from bson.errors import InvalidId
 from bson.objectid import ObjectId
 from flask import jsonify
-from flask_jwt_extended import get_jwt_identity, jwt_required
+from flask_jwt_extended import get_jwt, get_jwt_identity, jwt_required
 
 from server import db
 from server.settings import SettingsMissing
@@ -60,6 +61,21 @@ def forget_user(identity: str) -> None:
     _user_cache.pop(str(identity), None)
 
 
+def signed_in_before_password_change(user: dict) -> bool:
+    """True when the request's token was issued before the account's password
+    last changed: a new password signs out every device that knew the old one."""
+    changed = user.get("passwordChangedAt")
+    if not isinstance(changed, datetime):
+        return False
+    if changed.tzinfo is None:  # PyMongo hands back UTC times without a zone
+        changed = changed.replace(tzinfo=timezone.utc)
+    issued = get_jwt().get("iat")
+    # Token times are whole seconds; compare at that resolution so a token
+    # issued in the same second as the change (the one handed back by a
+    # password change) stays valid.
+    return isinstance(issued, (int, float)) and int(issued) < int(changed.timestamp())
+
+
 def public_user(user: dict) -> dict:
     return {
         "id": str(user["_id"]),
@@ -84,7 +100,7 @@ def roles_required(*roles: str):
             if db.client is None:
                 return fail("Database unavailable", 503)
             user = current_user()
-            if user is None:
+            if user is None or signed_in_before_password_change(user):
                 return fail("Session expired. Please log in again.", 401)
             if roles and user.get("role") not in roles:
                 return fail("Access denied", 403)

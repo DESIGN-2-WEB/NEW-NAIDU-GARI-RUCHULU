@@ -1,6 +1,8 @@
-"""Password hashing and verification."""
+"""Password hashing and verification, and the sign-in attempt limit."""
 
 import logging
+import threading
+import time
 
 import bcrypt
 
@@ -36,3 +38,61 @@ def verify_password(password, hashed) -> bool:
     except (ValueError, TypeError) as exc:
         logger.warning("Password verification failed: %s", exc)
         return False
+
+
+class LoginThrottle:
+    """Slow down password guessing: after too many failed sign-ins from one
+    address, further attempts are refused for a while.
+
+    Counted per address *and* per address + account, so one shop's shared
+    connection is not locked out by a single mistyped account. Kept in
+    memory: on a host that runs several copies of the API each copy counts
+    on its own, which still caps guessing well below what bcrypt alone allows.
+    """
+
+    WINDOW_SECONDS = 15 * 60
+    MAX_PER_ACCOUNT = 5
+    MAX_PER_ADDRESS = 20
+
+    def __init__(self):
+        self._failures: dict[str, list[float]] = {}
+        self._lock = threading.Lock()
+
+    def _limits(self, address: str, account: str) -> list[tuple[str, int]]:
+        return [
+            (f"addr:{address}", self.MAX_PER_ADDRESS),
+            (f"acct:{address}:{account.lower()}", self.MAX_PER_ACCOUNT),
+        ]
+
+    def _recent(self, key: str, now: float) -> list[float]:
+        stamps = [t for t in self._failures.get(key, []) if now - t < self.WINDOW_SECONDS]
+        if stamps:
+            self._failures[key] = stamps
+        else:
+            self._failures.pop(key, None)
+        return stamps
+
+    def retry_after(self, address: str, account: str) -> int:
+        """Seconds until another attempt is allowed; 0 when it is allowed now."""
+        now = time.monotonic()
+        wait = 0.0
+        with self._lock:
+            for key, limit in self._limits(address, account):
+                stamps = self._recent(key, now)
+                if len(stamps) >= limit:
+                    wait = max(wait, stamps[-limit] + self.WINDOW_SECONDS - now)
+        return int(wait) + 1 if wait > 0 else 0
+
+    def failed(self, address: str, account: str) -> None:
+        now = time.monotonic()
+        with self._lock:
+            for key, _ in self._limits(address, account):
+                self._failures[key] = [*self._recent(key, now), now]
+
+    def succeeded(self, address: str, account: str) -> None:
+        """A correct password clears that account's count from this address."""
+        with self._lock:
+            self._failures.pop(self._limits(address, account)[1][0], None)
+
+
+login_throttle = LoginThrottle()

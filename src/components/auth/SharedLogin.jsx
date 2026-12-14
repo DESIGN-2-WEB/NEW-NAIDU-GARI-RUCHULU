@@ -24,9 +24,9 @@ function readLastAccount() {
   }
 }
 
-function rememberAccount(email) {
+function rememberAccount(account) {
   try {
-    localStorage.setItem(LAST_ACCOUNT_KEY, email);
+    localStorage.setItem(LAST_ACCOUNT_KEY, account);
   } catch {
     /* private window or blocked storage: nothing to remember */
   }
@@ -79,7 +79,7 @@ export default function SharedLogin({ portal, targetRole, helperText }) {
 
   const [accounts, setAccounts] = useState([]);
   const [accountsLoading, setAccountsLoading] = useState(true);
-  const [email, setEmail] = useState('');
+  const [accountName, setAccountName] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [open, setOpen] = useState(false);
@@ -105,7 +105,7 @@ export default function SharedLogin({ portal, targetRole, helperText }) {
         setAccounts(allowed);
         const last = readLastAccount();
         const preselect = allowed.find((a) => a.value === last) || allowed[0];
-        if (preselect) setEmail(preselect.value);
+        if (preselect) setAccountName(preselect.value);
       })
       .catch((err) => {
         if (active) notify(errorMessage(err, 'Could not load accounts'), 'error');
@@ -127,16 +127,16 @@ export default function SharedLogin({ portal, targetRole, helperText }) {
   }, [open]);
 
   const disabled = accountsLoading || accounts.length === 0;
-  const selected = accounts.find((a) => a.value === email);
+  const selected = accounts.find((a) => a.value === accountName);
 
   const openList = () => {
     if (disabled) return;
-    setActiveIndex(Math.max(0, accounts.findIndex((a) => a.value === email)));
+    setActiveIndex(Math.max(0, accounts.findIndex((a) => a.value === accountName)));
     setOpen(true);
   };
 
   const choose = (account) => {
-    setEmail(account.value);
+    setAccountName(account.value);
     setOpen(false);
     // Straight on to the password once an account is picked.
     requestAnimationFrame(() => passwordRef.current?.focus());
@@ -172,21 +172,21 @@ export default function SharedLogin({ portal, targetRole, helperText }) {
 
   const handleSubmit = async (event) => {
     event.preventDefault();
-    if (!email || !password) {
+    if (!accountName || !password) {
       fail('Select an account and enter the password.');
       return;
     }
 
     setLoading(true);
     try {
-      const data = await login(email, password);
+      const data = await login(accountName, password);
 
       if (!targetRole.includes(data.user.role)) {
         fail(`This portal is for ${targetRole.join(' or ')} accounts, not ${data.user.role}.`);
         return;
       }
 
-      rememberAccount(email);
+      rememberAccount(accountName);
       saveSession(data.token, data.user);
       notify('Signed in. Opening the portal…', 'success');
       navigate(portal.path, { replace: true });
@@ -311,7 +311,7 @@ export default function SharedLogin({ portal, targetRole, helperText }) {
 
                 <ul className="lg-options" id={listId} role="listbox" aria-labelledby="lg-account-label">
                   {accounts.map((account, i) => {
-                    const isSelected = account.value === email;
+                    const isSelected = account.value === accountName;
                     return (
                       <li
                         key={account.value}

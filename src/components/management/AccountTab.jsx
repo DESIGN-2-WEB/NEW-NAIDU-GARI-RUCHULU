@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { changeMyPassword } from '../../api';
 import { errorMessage } from '../../api/client';
+import { getUser, saveSession } from '../../api/session';
 import { useNotify } from '../notifications/notification-context';
 import PasswordInput from './PasswordInput';
 
@@ -23,9 +24,12 @@ export default function AccountTab({ user, onBusy }) {
     setSaving(true);
     onBusy(true);
     try {
-      await changeMyPassword(form.current, form.next);
+      const { token } = await changeMyPassword(form.current, form.next);
+      // The old token stops working with the old password; keep this device
+      // signed in with the one the server sent back.
+      if (token) saveSession(token, getUser());
       setForm(EMPTY);
-      notify('Password changed. Use the new one next time you sign in.', 'success');
+      notify('Password changed. Other devices must sign in again with the new one.', 'success');
     } catch (err) {
       notify(errorMessage(err, 'Could not change the password'), 'error');
     } finally {

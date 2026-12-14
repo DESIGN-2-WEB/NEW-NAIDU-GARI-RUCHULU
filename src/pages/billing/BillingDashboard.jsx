@@ -21,7 +21,12 @@ import { ORDER_TYPES, PAYMENT_METHODS, RESTAURANT, tableOptions } from '../../co
 // The first payment method and order type in the settings are preselected.
 const firstOf = (list) => list[0] || '';
 
-export default function BillingDashboard({ panelView = false, onClosePanelView }) {
+export default function BillingDashboard({
+  itemView = false,
+  categoryView = false,
+  onCloseArrange,
+  onMenuChanged,
+}) {
   const menu = useMenu();
   const cart = useCart();
   const notify = useNotify();
@@ -121,9 +126,14 @@ export default function BillingDashboard({ panelView = false, onClosePanelView }
         onSelect={selectItem}
         loading={menu.loading}
         error={menu.error}
-        panelView={panelView}
-        onClosePanelView={onClosePanelView}
-        onOrderSaved={menu.reload}
+        itemView={itemView}
+        onCloseItemView={onCloseArrange}
+        categoryView={categoryView}
+        onCloseCategoryView={onCloseArrange}
+        onOrderSaved={async () => {
+          await menu.reload();
+          onMenuChanged?.();
+        }}
       />
 
       <div className="bill">

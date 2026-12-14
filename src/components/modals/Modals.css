@@ -313,23 +313,6 @@
   opacity: 0.4;
   cursor: not-allowed;
 }
-.add-menu-tab {
-  background: transparent;
-  border: 1px solid var(--modal-line);
-  color: var(--modal-muted);
-  border-radius: 8px;
-  font-weight: 700;
-  cursor: pointer;
-}
-.add-menu-tab.active {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--accent-contrast);
-}
-.add-menu-tab:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
 .add-menu-left {
   flex: 1;
 }
@@ -651,4 +634,7 @@ body:has(.modal-overlay) .add-custom-btn {
   .menu-item-preview .item-price {
     font-size: 14px;
   }
+}
+.group-size-row.is-single {
+  grid-template-columns: 1fr;
 }

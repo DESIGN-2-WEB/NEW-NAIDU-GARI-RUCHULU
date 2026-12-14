@@ -1,12 +1,14 @@
 """Login, token verification, logout and changing your own password."""
 
 import logging
+import re
 
 from flask import Blueprint, request
+from flask_jwt_extended import create_access_token
 
 from server import db
-from server.api import fail, handle_errors, ok, public_user, roles_required
-from server.security import hash_password, password_problem, verify_password
+from server.api import fail, forget_user, handle_errors, ok, public_user, roles_required
+from server.security import hash_password, login_throttle, password_problem, verify_password
 from server.roles import ROLES
 from server.timeutil import utc_now
 
@@ -15,9 +17,30 @@ logger = logging.getLogger(__name__)
 bp = Blueprint("auth", __name__, url_prefix="/api/auth")
 
 
+def _account_name(user: dict) -> str:
+    """How the login page names an account: its username (emails are never
+    sent to a browser that has not signed in)."""
+    return user.get("username") or user["email"]
+
+
+def _find_account(account: str) -> dict | None:
+    """The user behind what the login page sent: an email, or a username
+    (matched ignoring case; usernames are unique that way)."""
+    if "@" in account:
+        return db.users.find_one({"email": account.lower()})
+    return db.users.find_one({"username": {"$regex": f"^{re.escape(account)}$", "$options": "i"}})
+
+
+def _client_address() -> str:
+    """The caller's address: the first hop the proxy (Vercel) recorded."""
+    route = request.access_route
+    return route[0] if route else (request.remote_addr or "unknown")
+
+
 @bp.get("/accounts")
 @handle_errors
 def accounts():
+    """The account picker on the login page: names and roles only."""
     users = db.users.find(
         {
             "role": {"$in": ROLES},
@@ -27,11 +50,7 @@ def accounts():
     ).sort("username", 1)
     return ok({
         "accounts": [
-            {
-                "value": user["email"],
-                "label": user.get("username") or user["email"],
-                "role": user["role"],
-            }
+            {"value": _account_name(user), "label": _account_name(user), "role": user["role"]}
             for user in users
             if user.get("email")
         ]
@@ -42,23 +61,30 @@ def accounts():
 @handle_errors
 def login():
     data = request.get_json(silent=True) or {}
-    email = str(data.get("email", "")).strip().lower()
+    account = str(data.get("account") or data.get("email") or "").strip()
     password = data.get("password", "")
 
-    if not email or not password:
-        return fail("Email and password are required", 400)
+    if not account or not password:
+        return fail("Account and password are required", 400)
+
+    address = _client_address()
+    wait = login_throttle.retry_after(address, account)
+    if wait:
+        minutes = max(1, round(wait / 60))
+        logger.warning("Sign-in blocked for %s from %s (too many attempts)", account, address)
+        return fail(f"Too many sign-in attempts. Try again in {minutes} minute{'s' if minutes > 1 else ''}.", 429)
 
     # The password is checked against the scrambled (bcrypt) copy stored with
     # the account in the database; no password is kept anywhere else.
-    user = db.users.find_one({"email": email})
+    user = _find_account(account)
     # The same message for both branches so the response cannot be used to
-    # enumerate which staff emails exist.
+    # find out which accounts exist.
     if not user or not verify_password(password, user.get("password")):
-        logger.info("Failed login attempt for %s", email)
+        login_throttle.failed(address, account)
+        logger.info("Failed login attempt for %s", account)
         return fail("Invalid credentials", 401)
 
-    from flask_jwt_extended import create_access_token
-
+    login_throttle.succeeded(address, account)
     logger.info("Login: %s (%s)", user.get("username"), user.get("role"))
     return ok(
         {
@@ -94,7 +120,10 @@ def logout(user):
 @handle_errors
 def change_password(user):
     """Management -> My account: change your own password (the current one
-    is asked for, so an unattended signed-in screen cannot be used to)."""
+    is asked for, so an unattended signed-in screen cannot be used to).
+
+    Changing it signs out every other device; this one gets a fresh token.
+    """
     data = request.get_json(silent=True) or {}
     stored = db.users.find_one({"_id": user["_id"]}, {"password": 1})
     if not stored or not verify_password(data.get("currentPassword", ""), stored.get("password")):
@@ -110,5 +139,6 @@ def change_password(user):
         {"_id": user["_id"]},
         {"$set": {"password": hash_password(new_password), "passwordChangedAt": utc_now()}},
     )
+    forget_user(user["_id"])
     logger.info("Password changed: %s", user.get("username"))
-    return ok({"message": "Password changed"})
+    return ok({"message": "Password changed", "token": create_access_token(identity=str(user["_id"]))})

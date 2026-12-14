@@ -23,8 +23,10 @@ export default function SharedHeader({
   onAddMenu,
   onEditMenu,
   onDeleteMenu,
-  panelView = false,
-  onPanelView,
+  itemView = false,
+  onItemView,
+  categoryView = false,
+  onCategoryView,
 }) {
   const navigate = useNavigate();
   const user = useMemo(() => getUser(), []);
@@ -59,8 +61,10 @@ export default function SharedHeader({
               onAddMenu={onAddMenu}
               onEditMenu={onEditMenu}
               onDeleteMenu={onDeleteMenu}
-              panelView={panelView}
-              onPanelView={onPanelView}
+              itemView={itemView}
+              onItemView={onItemView}
+              categoryView={categoryView}
+              onCategoryView={onCategoryView}
             />
           )}
         </div>

@@ -726,3 +726,49 @@
     padding: 10px 12px;
   }
 }
+
+/* --- category view (dragging the category buttons) ---------------------- */
+
+.tabs.is-arranging button.tab-arrange {
+  opacity: 1;
+  outline: 2px dashed var(--accent-contrast);
+  outline-offset: -5px;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.tabs.is-arranging button.tab-arrange.is-drag-slot {
+  opacity: 0.32;
+}
+
+.tab-drag-ghost {
+  position: fixed;
+  z-index: 10005;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  padding: 0 12px;
+  overflow: hidden;
+  border-radius: 16px;
+  background: #ffd54f;
+  color: var(--gold-contrast);
+  font-size: 18px;
+  font-weight: 700;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: scale(1.06);
+  box-shadow: 0 18px 36px rgba(0, 0, 0, 0.45);
+  cursor: grabbing;
+}
+
+.menu[hidden] {
+  display: none;
+}
+
+@media (max-width: 600px) {
+  .tab-drag-ghost {
+    font-size: 15px;
+  }
+}

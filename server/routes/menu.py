@@ -105,6 +105,14 @@ def _parse_group_prices(data) -> dict | None:
     return None
 
 
+def _price_fields(prices: dict) -> dict:
+    """How an item with these sizes is stored: one size is an ordinary item
+    at that price, two or more make a group item (as the Add item form does)."""
+    if len(prices) == 1:
+        return {"is_group": False, "price": next(iter(prices.values())), "group_prices": None}
+    return {"is_group": True, "group_prices": prices, "price": None}
+
+
 # --------------------------------------------------------------------------- items
 
 
@@ -112,7 +120,7 @@ def _parse_group_prices(data) -> dict | None:
 @roles_required(*ROLES)
 @handle_errors
 def list_items(user):
-    """Menu items in saved panel order: by position, then by name."""
+    """Menu items in their saved order: by position, then by name."""
     rows = db.custom_items.find({})
     ordered = sorted(
         rows,
@@ -126,10 +134,10 @@ def list_items(user):
 
 
 @bp.put("/custom-items-order")
-@roles_required(*ROLES)
+@roles_required(ADMIN)
 @handle_errors
 def save_item_order(user):
-    """Persist the menu card placement chosen in Panel view."""
+    """Persist the menu card order chosen in Item view."""
     data = request.get_json(silent=True) or {}
     raw_ids = data.get("itemIds")
     if not isinstance(raw_ids, list) or not raw_ids:
@@ -183,7 +191,7 @@ def create_item(user):
         prices = _parse_group_prices(form)
         if not prices:
             return fail("Valid group prices are required", 400)
-        item.update({"is_group": True, "group_prices": prices})
+        item.update(_price_fields(prices))
     else:
         try:
             price = float(form.get("price", ""))
@@ -203,11 +211,7 @@ def create_item(user):
 @roles_required(ADMIN)
 @handle_errors
 def update_item(user, name):
-    """Rename, reprice, recategorise or re-image an existing menu item.
-
-    The Edit Menu dialog has always called this; there was no route behind it,
-    so every save failed.
-    """
+    """Rename, reprice, recategorise or re-image an existing menu item."""
     existing = db.custom_items.find_one({"name": _exact_ci(name)})
     if not existing:
         return fail("Item not found", 404)
@@ -240,7 +244,7 @@ def update_item(user, name):
         prices = _parse_group_prices(data)
         if not prices:
             return fail("Invalid group prices", 400)
-        updates.update({"group_prices": prices, "is_group": True, "price": None})
+        updates.update(_price_fields(prices))
 
     if "imageUrl" in data:
         updates["image"] = _normalise_image(data.get("imageUrl"))
@@ -309,6 +313,51 @@ def create_category(user):
     })
     logger.info("Category added: %s", name)
     return ok({"message": "Category added"}, 201)
+
+
+@bp.put("/categories-order")
+@roles_required(ADMIN)
+@handle_errors
+def save_category_order(user):
+    """Persist the tab order chosen in Category view.
+
+    ``names`` lists the categories first to last. A name that only menu items
+    use gets its own category entry, as ``_ensure_category`` would give it;
+    a name nothing uses is ignored rather than created.
+    """
+    data = request.get_json(silent=True) or {}
+    raw_names = data.get("names")
+    if not isinstance(raw_names, list) or not raw_names:
+        return fail("A non-empty list of category names is required", 400)
+
+    names: list[str] = []
+    for raw in raw_names:
+        name = str(raw or "").strip().lower()
+        if not name:
+            return fail("Invalid category name in names", 400)
+        if name not in names:
+            names.append(name)
+
+    now = utc_now()
+    saved = 0
+    for position, name in enumerate(names, start=1):
+        match = _category_match(name)
+        updated = db.categories.update_many(
+            {"name": match}, {"$set": {"position": position, "updatedAt": now}},
+        )
+        if updated.matched_count:
+            saved += 1
+        elif db.custom_items.find_one({"category": match}, {"_id": 1}):
+            db.categories.insert_one({
+                "name": name,
+                "position": position,
+                "createdAt": now,
+                "createdBy": user.get("email", "unknown"),
+            })
+            saved += 1
+
+    logger.info("Category order saved (%d categories) by %s", saved, user.get("email", "admin"))
+    return ok({"message": "Category order saved"})
 
 
 @bp.delete("/categories/<path:name>")

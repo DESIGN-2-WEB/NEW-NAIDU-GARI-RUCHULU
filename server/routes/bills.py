@@ -68,8 +68,9 @@ def _serialize(bill: dict) -> dict:
 
 
 @bp.get("/bill-number")
+@roles_required(*ROLES)
 @handle_errors
-def next_bill_number():
+def next_bill_number(user):
     return ok({"billNumber": _peek_bill_number()})
 
 

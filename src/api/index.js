@@ -13,8 +13,9 @@ import client from './client';
 export const fetchLoginAccounts = () =>
   client.get('/api/auth/accounts', { skipAuthRedirect: true }).then((r) => r.data.accounts || []);
 
-export const login = (email, password) =>
-  client.post('/api/auth/login', { email, password }, { skipAuthRedirect: true }).then((r) => r.data);
+/** Sign in with an account name from the login picker (or an email). */
+export const login = (account, password) =>
+  client.post('/api/auth/login', { account, password }, { skipAuthRedirect: true }).then((r) => r.data);
 
 export const logout = () => client.post('/api/auth/logout').then((r) => r.data);
 
@@ -41,7 +42,10 @@ export const deleteUser = (id) =>
 export const resetUserPassword = (id, password) =>
   client.put(`/api/users/${encodeURIComponent(id)}/password`, { password }).then((r) => r.data);
 
-/** Management -> My account: change the signed-in user's own password. */
+/**
+ * Management -> My account: change the signed-in user's own password. Other
+ * devices are signed out; the reply carries a fresh token for this one.
+ */
 export const changeMyPassword = (currentPassword, newPassword) =>
   client.post('/api/auth/password', { currentPassword, newPassword }).then((r) => r.data);
 
@@ -64,6 +68,10 @@ export const deleteMenuItem = (name) =>
   client.delete(`/api/custom-items/${encodeURIComponent(name)}`).then((r) => r.data);
 
 export const createCategory = (name) => client.post('/api/categories', { name }).then((r) => r.data);
+
+/** Category view: save the order the category tabs follow. */
+export const saveCategoryOrder = (names) =>
+  client.put('/api/categories-order', { names }).then((r) => r.data);
 
 export const deleteCategory = (name) =>
   client.delete(`/api/categories/${encodeURIComponent(name)}`).then((r) => r.data);
