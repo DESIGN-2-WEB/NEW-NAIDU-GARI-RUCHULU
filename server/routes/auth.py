@@ -9,9 +9,8 @@ from flask_jwt_extended import create_access_token
 
 from server import db
 from server.api import fail, forget_user, handle_errors, ok, public_user, roles_required
-from server.security import LoginThrottle, hash_password, login_throttle, password_problem, verify_password
-from server.roles import ROLES
-from server.timeutil import utc_now
+from server.security import LoginThrottle, login_throttle, password_fields, password_problem, verify_password
+from server.roles import ROLES, SYSADMIN
 
 logger = logging.getLogger(__name__)
 
@@ -49,10 +48,11 @@ def _client_address() -> str:
 @bp.get("/accounts")
 @handle_errors
 def accounts():
-    """The account picker on the login page: names and roles only."""
+    """The account picker on the staff login page: names and roles only. The
+    sys admin signs in on their own page (/sysadmin) and is not listed."""
     users = db.users.find(
         {
-            "role": {"$in": ROLES},
+            "role": {"$in": [role for role in ROLES if role != SYSADMIN]},
             "password": {"$type": "string"},
         },
         {"_id": 0, "email": 1, "username": 1, "role": 1},
@@ -146,10 +146,7 @@ def change_password(user):
     if verify_password(new_password, stored.get("password")):
         return fail("The new password must be different from the current one", 400)
 
-    db.users.update_one(
-        {"_id": user["_id"]},
-        {"$set": {"password": hash_password(new_password), "passwordChangedAt": utc_now()}},
-    )
+    db.users.update_one({"_id": user["_id"]}, {"$set": password_fields(new_password)})
     forget_user(user["_id"])
     logger.info("Password changed: %s", user.get("username"))
     return ok({"message": "Password changed", "token": create_access_token(identity=str(user["_id"]))})

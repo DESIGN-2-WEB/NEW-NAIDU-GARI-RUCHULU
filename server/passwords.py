@@ -18,7 +18,7 @@ import sys
 
 from server import db
 from server.roles import ROLES
-from server.security import hash_password, password_problem
+from server.security import password_fields, password_problem
 from server.timeutil import utc_now
 
 
@@ -30,7 +30,7 @@ def set_password(email: str, password: str, *, role: str | None = None, username
     if not existing and not role:
         raise SystemExit(f"No account for {email}. Pass --role to create it.")
 
-    update = {"password": hash_password(password), "passwordChangedAt": utc_now()}
+    update = password_fields(password)
     if role:
         update["role"] = role
     if username:

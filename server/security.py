@@ -1,10 +1,15 @@
-"""Password hashing and verification, and the sign-in attempt limit."""
+"""Password hashing and verification, the sys admin's viewable copy of each
+password, and the sign-in attempt limit."""
 
 import logging
 import threading
 import time
 
 import bcrypt
+from cryptography.fernet import Fernet, InvalidToken
+
+from server.config import config
+from server.timeutil import utc_now
 
 logger = logging.getLogger(__name__)
 
@@ -38,6 +43,51 @@ def verify_password(password, hashed) -> bool:
     except (ValueError, TypeError) as exc:
         logger.warning("Password verification failed: %s", exc)
         return False
+
+
+def _vault() -> Fernet | None:
+    """The lock for viewable passwords, or None when PASSWORD_VIEW_KEY is
+    missing or not a valid key."""
+    if not config.PASSWORD_VIEW_KEY:
+        return None
+    try:
+        return Fernet(config.PASSWORD_VIEW_KEY.encode("ascii"))
+    except (ValueError, UnicodeEncodeError):
+        logger.error("PASSWORD_VIEW_KEY is not a valid key; passwords will not be viewable.")
+        return None
+
+
+def can_view_passwords() -> bool:
+    return _vault() is not None
+
+
+def seal_password(password: str) -> str | None:
+    """The password locked with PASSWORD_VIEW_KEY (None without a key)."""
+    vault = _vault()
+    return vault.encrypt(password.encode("utf-8")).decode("ascii") if vault else None
+
+
+def open_password(sealed) -> str | None:
+    """A sealed password back as text; None if missing or sealed with
+    another key."""
+    vault = _vault()
+    if not vault or not isinstance(sealed, str):
+        return None
+    try:
+        return vault.decrypt(sealed.encode("ascii")).decode("utf-8")
+    except (InvalidToken, ValueError):
+        return None
+
+
+def password_fields(password: str) -> dict:
+    """Everything stored when a password is set: the bcrypt hash that sign-in
+    checks, when it changed (older sign-ins end), and the sys admin's
+    viewable copy."""
+    return {
+        "password": hash_password(password),
+        "passwordChangedAt": utc_now(),
+        "passwordSealed": seal_password(password),
+    }
 
 
 class LoginThrottle:

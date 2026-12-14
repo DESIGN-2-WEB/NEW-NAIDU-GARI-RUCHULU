@@ -400,7 +400,8 @@
   color: var(--muted);
   white-space: nowrap;
 }
-.mgmt-role-admin {
+.mgmt-role-admin,
+.mgmt-role-sysadmin {
   background: var(--accent-soft);
   color: var(--accent-soft-text);
 }
@@ -495,4 +496,14 @@
   .mgmt-inline-actions .mgmt-btn {
     flex: 1;
   }
+}
+
+/* The sys admin's shown password. */
+.mgmt-secret {
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--hover);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.95em;
+  user-select: all;
 }

@@ -11,6 +11,7 @@ from flask import jsonify
 from flask_jwt_extended import get_jwt, get_jwt_identity, jwt_required
 
 from server import db
+from server.roles import granted
 from server.settings import SettingsMissing
 
 logger = logging.getLogger(__name__)
@@ -45,7 +46,7 @@ def current_user() -> dict | None:
     if cached and cached[0] > time.monotonic():
         return cached[1]
     try:
-        user = db.users.find_one({"_id": ObjectId(identity)}, {"password": 0})
+        user = db.users.find_one({"_id": ObjectId(identity)}, {"password": 0, "passwordSealed": 0})
     except (InvalidId, TypeError):
         return None
     if user is None:
@@ -86,11 +87,9 @@ def public_user(user: dict) -> dict:
 
 
 def roles_required(*roles: str):
-    """Require a valid JWT whose user holds one of ``roles``.
-
-    Replaces the copy-pasted "fetch user, compare role, return 403" block that
-    each protected route used to carry.
-    """
+    """Require a valid JWT whose user holds one of ``roles`` (a sys admin
+    passes wherever an admin does). No roles: any signed-in user."""
+    allowed = granted(roles)
 
     def decorator(view):
         @functools.wraps(view)
@@ -102,7 +101,7 @@ def roles_required(*roles: str):
             user = current_user()
             if user is None or signed_in_before_password_change(user):
                 return fail("Session expired. Please log in again.", 401)
-            if roles and user.get("role") not in roles:
+            if roles and user.get("role") not in allowed:
                 return fail("Access denied", 403)
             return view(*args, user=user, **kwargs)
 

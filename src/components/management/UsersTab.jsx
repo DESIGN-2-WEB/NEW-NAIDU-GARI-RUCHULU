@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
-import { KeyRound, Trash2, UserPlus } from 'lucide-react';
-import { createUser, deleteUser, fetchUsers, resetUserPassword } from '../../api';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Eye, EyeOff, KeyRound, Trash2, UserPlus } from 'lucide-react';
+import { createUser, deleteUser, fetchUsers, resetUserPassword, viewUserPassword } from '../../api';
 import { errorMessage } from '../../api/client';
-import { ADMIN, CASHIER } from '../../config/roles';
+import { getUser } from '../../api/session';
+import { ADMIN, CASHIER, SYSADMIN, isSysadmin } from '../../config/roles';
+import { dateTime } from '../../utils/format';
 import { useNotify } from '../notifications/notification-context';
 import Select from '../ui/Select';
 import PasswordInput from './PasswordInput';
@@ -10,15 +12,29 @@ import PasswordInput from './PasswordInput';
 const ROLE_OPTIONS = [
   { value: CASHIER, label: 'Cashier' },
   { value: ADMIN, label: 'Admin' },
+  { value: SYSADMIN, label: 'Sys admin' },
 ];
 const ROLE_HELP = {
   [CASHIER]: 'Billing and adding one-off items.',
-  [ADMIN]: 'Everything: billing, analytics, the menu and Management.',
+  [ADMIN]: 'Billing, analytics, the menu, restaurant details and cashier accounts.',
+  [SYSADMIN]: 'Everything an admin can do, plus admin accounts, passwords and backups.',
 };
 const EMPTY_USER = { username: '', email: '', role: CASHIER, password: '' };
 
-/** Management -> Users: staff accounts. Add, delete, or set a new password. */
+// A shown password hides itself again after this long.
+const SHOW_PASSWORD_MS = 30_000;
+
+/**
+ * Management -> Users: staff accounts. Add, delete, or set a new password.
+ * An admin manages cashiers; the sys admin manages everyone and can view
+ * each password.
+ */
 export default function UsersTab({ onBusy }) {
+  const viewer = useMemo(() => getUser() || {}, []);
+  const sysadmin = isSysadmin(viewer);
+  const roleOptions = sysadmin ? ROLE_OPTIONS : ROLE_OPTIONS.filter((o) => o.value === CASHIER);
+  const [passwordsViewable, setPasswordsViewable] = useState(false);
+  const [shown, setShown] = useState({});
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [form, setForm] = useState(EMPTY_USER);
@@ -33,7 +49,9 @@ export default function UsersTab({ onBusy }) {
 
   const load = useCallback(async () => {
     try {
-      setUsers(await fetchUsers());
+      const result = await fetchUsers();
+      setUsers(result.users);
+      setPasswordsViewable(result.passwordsViewable);
     } catch (err) {
       notify(errorMessage(err, 'Could not load the accounts'), 'error');
     } finally {
@@ -73,6 +91,20 @@ export default function UsersTab({ onBusy }) {
     if (await run(() => deleteUser(user.id), 'Account deleted')) setConfirmDelete(null);
   };
 
+  const showPassword = async (user) => {
+    if (shown[user.id] !== undefined) {
+      setShown(({ [user.id]: _, ...rest }) => rest);
+      return;
+    }
+    try {
+      const password = await viewUserPassword(user.id);
+      setShown((prev) => ({ ...prev, [user.id]: password }));
+      setTimeout(() => setShown(({ [user.id]: _, ...rest }) => rest), SHOW_PASSWORD_MS);
+    } catch (err) {
+      notify(errorMessage(err, 'Could not show the password'), 'error');
+    }
+  };
+
   const saveReset = async (user) => {
     if (await run(() => resetUserPassword(user.id, resetPassword), 'Password set')) {
       setResetFor(null);
@@ -98,20 +130,39 @@ export default function UsersTab({ onBusy }) {
                       {user.isYou && <span className="mgmt-badge mgmt-badge-you">You</span>}
                     </span>
                     <span className="mgmt-user-email">{user.email}</span>
+                    {sysadmin && (
+                      <span className="mgmt-user-email">
+                        Password changed: {user.passwordChangedAt ? dateTime(user.passwordChangedAt) : 'unknown'}
+                      </span>
+                    )}
                   </span>
                   <span className={`mgmt-badge mgmt-role-${user.role}`}>{user.role}</span>
                   <span className="mgmt-user-actions">
-                    <button
-                      type="button"
-                      className="mgmt-icon-btn"
-                      onClick={() => { setResetFor(resetFor === user.id ? null : user.id); setResetPassword(''); setConfirmDelete(null); }}
-                      disabled={busy}
-                      title="Set a new password"
-                      aria-label={`Set a new password for ${user.username}`}
-                    >
-                      <KeyRound size={16} />
-                    </button>
-                    {!user.isYou && (
+                    {sysadmin && passwordsViewable && (
+                      <button
+                        type="button"
+                        className="mgmt-icon-btn"
+                        onClick={() => showPassword(user)}
+                        disabled={busy || !user.passwordViewable}
+                        title={user.passwordViewable ? 'Show password' : 'Set a new password once to make it viewable'}
+                        aria-label={`Show the password of ${user.username}`}
+                      >
+                        {shown[user.id] !== undefined ? <EyeOff size={16} /> : <Eye size={16} />}
+                      </button>
+                    )}
+                    {user.canManage && (
+                      <button
+                        type="button"
+                        className="mgmt-icon-btn"
+                        onClick={() => { setResetFor(resetFor === user.id ? null : user.id); setResetPassword(''); setConfirmDelete(null); }}
+                        disabled={busy}
+                        title="Set a new password"
+                        aria-label={`Set a new password for ${user.username}`}
+                      >
+                        <KeyRound size={16} />
+                      </button>
+                    )}
+                    {user.canManage && (
                       <button
                         type="button"
                         className="mgmt-icon-btn danger"
@@ -125,6 +176,13 @@ export default function UsersTab({ onBusy }) {
                     )}
                   </span>
                 </div>
+
+                {shown[user.id] !== undefined && (
+                  <div className="mgmt-inline">
+                    <span>Password of <b>{user.username}</b>: <code className="mgmt-secret">{shown[user.id]}</code></span>
+                    <span className="mgmt-hint">Hides itself in 30 seconds.</span>
+                  </div>
+                )}
 
                 {confirmDelete === user.id && (
                   <div className="mgmt-inline mgmt-inline-danger">
@@ -175,7 +233,7 @@ export default function UsersTab({ onBusy }) {
             </div>
             <div className="mgmt-field">
               <label htmlFor="new-role">Role</label>
-              <Select id="new-role" value={form.role} onChange={(role) => setForm((p) => ({ ...p, role }))} options={ROLE_OPTIONS} disabled={busy} ariaLabel="Role" />
+              <Select id="new-role" value={form.role} onChange={(role) => setForm((p) => ({ ...p, role }))} options={roleOptions} disabled={busy || roleOptions.length === 1} ariaLabel="Role" />
               <span className="mgmt-field-note">{ROLE_HELP[form.role]}</span>
             </div>
             <div className="mgmt-field">

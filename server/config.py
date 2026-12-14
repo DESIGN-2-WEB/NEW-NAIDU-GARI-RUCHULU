@@ -40,6 +40,10 @@ class Config:
     JWT_SECRET_KEY = os.getenv("JWT_SECRET_KEY") or secrets.token_urlsafe(48)
     JWT_SECRET_IS_EPHEMERAL = not os.getenv("JWT_SECRET_KEY")
     JWT_ACCESS_TOKEN_EXPIRES = timedelta(days=int(os.getenv("JWT_EXPIRY_DAYS", "30")))
+    # Key that locks the copy of each password the sys admin can view. Kept
+    # outside the database, so a copy of the database alone does not reveal
+    # any password. Without it no viewable copy is stored.
+    PASSWORD_VIEW_KEY = os.getenv("PASSWORD_VIEW_KEY", "").strip()
 
     # --- CORS ---
     # Which web addresses may use this API from a browser. Comma-separated,

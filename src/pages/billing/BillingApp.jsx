@@ -12,7 +12,7 @@ import SharedHeader from '../../components/layout/SharedHeader';
 import '../../styles/shared.css';
 import SharedLogin from '../../components/auth/SharedLogin';
 import { PORTALS } from '../../config/portals';
-import { ADMIN, ROLES, isAdmin } from '../../config/roles';
+import { ADMIN, ROLES, SYSADMIN, isAdmin } from '../../config/roles';
 import {
   AddCategoryModal,
   AddMenuItemModal,
@@ -148,7 +148,7 @@ export default function BillingApp() {
       <Route
         path="/analytics"
         element={
-          <RequireAuth roles={[ADMIN]} loginPath={LOGIN_PATH}>
+          <RequireAuth roles={[ADMIN, SYSADMIN]} loginPath={LOGIN_PATH}>
             <AnalyticsPortal />
           </RequireAuth>
         }

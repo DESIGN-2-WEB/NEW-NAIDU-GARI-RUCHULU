@@ -87,6 +87,7 @@ def run_smoke_test():
     login_accounts = data.get("accounts", [])
     check("login accounts load from database", status == 200 and len(login_accounts) >= 2)
     check("account list excludes password hashes", all("password" not in account for account in login_accounts))
+    check("login list hides sys admin accounts", all(a.get("role") != "sysadmin" for a in login_accounts))
     check("account list shows no email addresses",
           all("@" not in str(v) for account in login_accounts for v in account.values()))
 
@@ -210,6 +211,16 @@ def run_smoke_test():
     check("cashier cannot list accounts", status == 403, str(status))
     status, data = call("GET", "/api/users", token=admin)
     check("admin lists accounts", status == 200 and any(u.get("isYou") for u in data.get("users", [])))
+    admin_rows = data.get("users", [])
+    check("admin does not see sys admin accounts", all(u.get("role") != "sysadmin" for u in admin_rows))
+    status, _ = call("POST", "/api/users", token=admin,
+                     body={"username": "smoke-admin", "email": "smoke-admin@example.com", "role": "admin", "password": "whatever1"})
+    check("admin cannot add an admin account", status == 403, str(status))
+    some_id = admin_rows[0]["id"] if admin_rows else "000000000000000000000000"
+    status, _ = call("GET", f"/api/users/{some_id}/password", token=admin)
+    check("admin cannot view passwords", status == 403, str(status))
+    status, _ = call("GET", "/api/backup", token=admin)
+    check("admin cannot download the backup", status == 403, str(status))
     status, _ = call("POST", "/api/auth/password", token=cashier, body={"currentPassword": "wrong", "newPassword": "whatever1"})
     check("password change needs the current password", status == 400, str(status))
 

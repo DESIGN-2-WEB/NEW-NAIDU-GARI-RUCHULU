@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { signedInPortal } from './api/session';
 import { NotificationProvider } from './components/notifications/Notifications';
 import BillingApp from './pages/billing/BillingApp';
+import SysadminApp from './pages/sysadmin/SysadminApp';
 
 /** "/" opens the portal this device is signed in to, or the billing login. */
 function Landing() {
@@ -26,6 +27,7 @@ export default function App() {
         <Routes>
           <Route path="/" element={<Landing />} />
           <Route path="/billing/*" element={<BillingApp />} />
+          <Route path="/sysadmin/*" element={<SysadminApp />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </NotificationProvider>

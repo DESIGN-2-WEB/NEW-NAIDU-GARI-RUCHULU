@@ -31,8 +31,15 @@ export const fetchSettings = () =>
 export const updateSettings = (fields) =>
   client.put('/api/settings', fields).then((r) => r.data.settings);
 
-/** Management -> Users (admin). */
-export const fetchUsers = () => client.get('/api/users').then((r) => r.data.users || []);
+/** Management -> Users: the accounts this user may see, and whether passwords can be viewed. */
+export const fetchUsers = () => client.get('/api/users').then((r) => ({
+  users: r.data.users || [],
+  passwordsViewable: Boolean(r.data.passwordsViewable),
+}));
+
+/** Sys admin only: an account's current password. */
+export const viewUserPassword = (id) =>
+  client.get(`/api/users/${encodeURIComponent(id)}/password`).then((r) => r.data.password);
 
 export const createUser = (user) => client.post('/api/users', user).then((r) => r.data);
 
@@ -91,6 +98,16 @@ export const fetchBills = () => client.get('/api/bills').then((r) => r.data.bill
 
 export const deleteBillPermanently = (id) =>
   client.delete(`/api/bill/${id}/permanent-delete`).then((r) => r.data);
+
+// ----------------------------------------------------------------- backup
+
+/** Sys admin only: the whole database as one compressed file. */
+export const downloadBackup = async () => {
+  const response = await client.get('/api/backup', { responseType: 'blob' });
+  const disposition = response.headers['content-disposition'] || '';
+  const match = disposition.match(/filename="?([^";]+)"?/i);
+  return { blob: response.data, filename: match ? match[1] : 'backup.json.gz' };
+};
 
 // ---------------------------------------------------------------- reports
 

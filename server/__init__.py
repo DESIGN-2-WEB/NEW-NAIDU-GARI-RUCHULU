@@ -93,6 +93,8 @@ def create_app() -> Flask:
         app,
         resources={r"/api/*": {"origins": config.CORS_ORIGINS}},
         methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+        # Lets the page read the file name of a downloaded report or backup.
+        expose_headers=["Content-Disposition"],
     )
 
     jwt = JWTManager(app)
