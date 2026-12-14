@@ -9,6 +9,7 @@ recommendation.
 
 **Contents**
 
+- [15 Dec 2026 — Security audit, README refresh](#15-dec-2026--security-audit-readme-refresh)
 - [15 Dec 2026 — Restore a backup; 6-month downloads; scrollbars](#15-dec-2026--restore-a-backup-6-month-downloads-scrollbars)
 - [15 Dec 2026 — Bills kept 18 months](#15-dec-2026--bills-kept-18-months)
 - [8 Nov 2026 — Faster start, smaller download, tidier structure](#8-nov-2026--faster-start-smaller-download-tidier-structure)
@@ -29,6 +30,12 @@ recommendation.
 - [How to verify](#how-to-verify)
 
 ---
+
+## 15 Dec 2026 — Security audit, README refresh
+- **Audit:** no secrets in the code or the git history; every API route checked (only sign-in, the staff name list, restaurant settings, the manifest and the health check are public); logs never contain passwords, tokens or keys. npm audit: 0. Python packages checked against OSV: none vulnerable (pip-audit itself was blocked by the PC's Application Control policy).
+- **Fixed:** a restore no longer adds a sys admin account (a second one would block the sys admin sign-in); security headers on every page (`vercel.json`) and API answer (`server/__init__.py`): no framing, no sniffing, strict referrer; `requirements.txt` minimums raised past versions with known holes; the account list no longer reads the locked password copies.
+- **Removed:** `docs/screenshots/` (used only by the README).
+- **README:** brought up to date (sys admin, Backup & restore, Item / Category view, sign-in limits, 18 months, 6-month downloads, `PASSWORD_VIEW_KEY`, new routes and files); pictures and emojis removed.
 
 ## 15 Dec 2026 — Restore a backup; 6-month downloads; scrollbars
 - **Restore (sys admin -> Backup):** upload a backup file to put data back (`POST /api/backup/restore`, `server/restore.py`). It never deletes: missing bills and accounts are added, menu items, categories and settings are put back as in the file, existing accounts keep their passwords, and the bill-number counter is left alone. A copy of the current menu, settings and accounts is downloaded first, and the sys admin must type RESTORE. Tested on a scratch database (dropped afterwards): an empty database gets everything back; 25 deleted bills came back while a newer bill stayed; a changed item was put back; a changed password was kept; a re-created item was reported as a clash; a second run changed nothing; wrong files were refused.

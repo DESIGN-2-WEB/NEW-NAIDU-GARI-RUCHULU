@@ -2,7 +2,7 @@
  * The longest range one report or backup may cover: 6 months (184 days, so
  * 1 Jul - 31 Dec fits). The API checks the same limit (server/timeutil.py).
  */
-export const MAX_RANGE_DAYS = 184;
+const MAX_RANGE_DAYS = 184;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 

@@ -8,7 +8,9 @@ backup older than today's data cannot wipe out newer bills or changes:
     categories    put back as they were in the backup, missing ones added
     settings      put back as they were in the backup
     users         added if missing; existing accounts and their passwords
-                  are left as they are
+                  are left as they are. A sys admin account is never added:
+                  there must only ever be one (a second one would block the
+                  sys admin sign-in)
     counters      left alone: today's bill numbering carries on
     meta          left alone: start-up bookkeeping
 
@@ -24,6 +26,8 @@ from bson import json_util
 from pymongo import InsertOne, ReplaceOne
 from pymongo.database import Database
 from pymongo.errors import BulkWriteError
+
+from server.roles import SYSADMIN
 
 logger = logging.getLogger(__name__)
 
@@ -92,6 +96,8 @@ def restore(database: Database, document: dict) -> dict:
     summary = {}
     for name, mode in POLICY.items():
         docs = [d for d in document["collections"].get(name) or [] if isinstance(d, dict) and "_id" in d]
+        if name == "users":
+            docs = [d for d in docs if d.get("role") != SYSADMIN]
         if mode == ADD:
             operations = [InsertOne(d) for d in docs]
         else:

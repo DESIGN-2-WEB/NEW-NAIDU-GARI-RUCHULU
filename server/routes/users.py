@@ -67,9 +67,12 @@ def _visible_roles(me: dict) -> list[str]:
 @roles_required(ADMIN)
 @handle_errors
 def list_users(user):
-    rows = db.users.find({"role": {"$in": _visible_roles(user)}}, {"password": 0}).sort([("role", 1), ("username", 1)])
+    query = {"role": {"$in": _visible_roles(user)}}
+    rows = db.users.find(query, HIDDEN_FIELDS).sort([("role", 1), ("username", 1)])
+    # Which accounts have a viewable password, without reading those copies.
+    viewable = {u["_id"] for u in db.users.find({**query, "passwordSealed": {"$type": "string"}}, {"_id": 1})}
     return ok({
-        "users": [_row(u, user, sealed=bool(u.get("passwordSealed"))) for u in rows],
+        "users": [_row(u, user, sealed=u["_id"] in viewable) for u in rows],
         "passwordsViewable": user.get("role") == SYSADMIN and can_view_passwords(),
     })
 

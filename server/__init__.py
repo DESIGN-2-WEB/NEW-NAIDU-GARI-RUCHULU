@@ -112,6 +112,14 @@ def create_app() -> Flask:
 
     register_blueprints(app)
 
+    @app.after_request
+    def _security_headers(response):
+        # The API answers JSON and files only: never framed, never sniffed.
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Referrer-Policy", "no-referrer")
+        return response
+
     @app.before_request
     def _log_request():
         if request.path.startswith("/api/"):
