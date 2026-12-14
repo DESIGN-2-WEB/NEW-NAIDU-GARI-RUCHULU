@@ -98,3 +98,58 @@
   color: var(--muted);
   font-size: 12px;
 }
+
+/* Restore: a themed file picker in place of the browser's own. */
+.sys-file-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-strong);
+}
+
+.sys-file {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  padding: 12px 14px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 10px;
+  background: var(--card-bg);
+}
+
+/* Hidden but still focusable and clickable through its label (scoped so
+   it wins over the Management page's input styles). */
+.mgmt-page .sys-file .sys-file-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.sys-file-btn {
+  cursor: pointer;
+}
+
+.sys-file-input:focus-visible + .sys-file-btn {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.sys-file-btn[aria-disabled='true'] {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+.sys-file-name {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-strong);
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sys-file-name.is-empty {
+  color: var(--muted);
+}

@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Upload } from 'lucide-react';
+import { FileArchive, Upload } from 'lucide-react';
 import { downloadBackup, restoreBackup } from '../../api';
 import { errorMessage } from '../../api/client';
 import { useNotify } from '../../components/notifications/notification-context';
@@ -67,15 +67,25 @@ export default function RestoreSection({ busy, setBusy }) {
       </p>
 
       <div className="mgmt-field">
-        <label htmlFor="restore-file">Backup file (.json.gz)</label>
-        <input
-          id="restore-file"
-          ref={fileInput}
-          type="file"
-          accept=".gz,.json,application/gzip,application/json"
-          onChange={(e) => { setFile(e.target.files?.[0] || null); setSummary(null); }}
-          disabled={busy}
-        />
+        <span className="sys-file-title">Backup file (.json.gz)</span>
+        {/* The browser's own file box is hidden; the label is the button. */}
+        <div className="sys-file">
+          <input
+            id="restore-file"
+            className="sys-file-input"
+            ref={fileInput}
+            type="file"
+            accept=".gz,.json,application/gzip,application/json"
+            onChange={(e) => { setFile(e.target.files?.[0] || null); setSummary(null); }}
+            disabled={busy}
+          />
+          <label htmlFor="restore-file" className="mgmt-btn sys-file-btn" aria-disabled={busy}>
+            <FileArchive size={16} aria-hidden="true" /> Choose backup file
+          </label>
+          <span className={`sys-file-name${file ? '' : ' is-empty'}`}>
+            {file ? file.name : 'No file chosen'}
+          </span>
+        </div>
       </div>
 
       {file && (
