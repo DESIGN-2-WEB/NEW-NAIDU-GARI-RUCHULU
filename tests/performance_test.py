@@ -12,13 +12,13 @@ from flask import Flask, jsonify
 from werkzeug.datastructures import MultiDict
 
 from server.api import compress_json
-from server.routes.bills import MAX_PAGE_SIZE, bills_query
+from server.routes.bills import MAX_PAGE_SIZE, MAX_RANGE_BILLS, bills_query
 
 
 class BillsQueryTest(unittest.TestCase):
     def test_a_date_range_gets_every_bill_of_those_days(self):
         query, limit = bills_query(MultiDict({"from": "2026-12-01", "to": "2026-12-14"}))
-        self.assertEqual(limit, 0, "no cap inside a range")
+        self.assertEqual(limit, MAX_RANGE_BILLS, "a range keeps a safety cap")
         start, end = query["createdAt"]["$gte"], query["createdAt"]["$lt"]
         # 1 Dec 00:00 IST is 30 Nov 18:30 UTC; the range ends 15 Dec 00:00 IST.
         self.assertEqual(start.astimezone(timezone.utc), datetime(2026, 11, 30, 18, 30, tzinfo=timezone.utc))

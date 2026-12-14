@@ -10,7 +10,7 @@ from bson.errors import InvalidId
 from bson.objectid import ObjectId
 from pymongo import ReturnDocument
 
-from server.roles import ADMIN, ROLES
+from server.roles import ADMIN, ROLES, granted
 from server.timeutil import as_utc, check_range, local_day_start, local_days, parse_day, to_iso, utc_now
 from server.validation import validate_bill
 
@@ -20,6 +20,8 @@ bp = Blueprint("bills", __name__, url_prefix="/api")
 
 _COUNTER_ID = "bill_number"
 MAX_PAGE_SIZE = 2000
+# Safety cap for a date range: 6 months at 350 bills a day is about 64,000.
+MAX_RANGE_BILLS = 70_000
 
 
 def _peek_bill_number() -> int:
@@ -110,9 +112,9 @@ def save_bill(user):
 
 def bills_query(args) -> tuple[dict, int]:
     """The filter and cap for GET /api/bills. With ``from`` and ``to``
-    (the restaurant's days, at most 6 months) every bill of those days and no
-    cap; otherwise the newest bills up to ``limit``. Raises ValueError for a
-    bad range."""
+    (the restaurant's days, at most 6 months) every bill of those days, up to
+    a safety cap; otherwise the newest bills up to ``limit``. Raises
+    ValueError for a bad range."""
     query: dict = {"deleted": {"$ne": True}}
     if args.get("from") or args.get("to"):
         date_from = parse_day(args.get("from"), "from")
@@ -120,7 +122,7 @@ def bills_query(args) -> tuple[dict, int]:
         check_range(date_from, date_to)
         start, end = local_days(date_from, date_to)
         query["createdAt"] = {"$gte": start, "$lt": end}
-        return query, 0  # 0 = no cap: the range already bounds it
+        return query, MAX_RANGE_BILLS
     days = args.get("days", type=int)
     if days:
         query["createdAt"] = {"$gte": local_day_start(days_ago=days)}
@@ -131,7 +133,11 @@ def bills_query(args) -> tuple[dict, int]:
 @roles_required(*ROLES)
 @handle_errors
 def list_bills(user):
-    """The bill register, newest first; Analytics asks for just the days it shows."""
+    """The bill register, newest first; Analytics asks for just the days it shows.
+    A date range is for Analytics, so only admins (and the sys admin) may ask
+    for one; others get the capped list of the newest bills."""
+    if (request.args.get("from") or request.args.get("to")) and user.get("role") not in granted([ADMIN]):
+        return fail("Access denied", 403)
     try:
         query, limit = bills_query(request.args)
     except ValueError as exc:
