@@ -36,11 +36,11 @@ _COLLECTIONS = {
 }
 
 
-# Bills are deleted automatically once they are older than this: 15 months
-# (15 x 30.44 days, rounded up). MongoDB does it itself through a TTL index
+# Bills are deleted automatically once they are older than this: 18 months
+# (18 x 30.44 days, rounded up). MongoDB does it itself through a TTL index
 # on ``createdAt`` - its background task runs about once a minute - so it
 # needs no scheduled job and works the same on Vercel and on a computer.
-BILL_RETENTION_DAYS = 457
+BILL_RETENTION_DAYS = 548
 BILL_RETENTION_INDEX = "bill_retention"
 
 

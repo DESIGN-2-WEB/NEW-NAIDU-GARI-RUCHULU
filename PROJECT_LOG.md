@@ -9,6 +9,7 @@ recommendation.
 
 **Contents**
 
+- [15 Dec 2026 — Bills kept 18 months](#15-dec-2026--bills-kept-18-months)
 - [8 Nov 2026 — Faster start, smaller download, tidier structure](#8-nov-2026--faster-start-smaller-download-tidier-structure)
 - [8 Nov 2026 — Bills older than 15 months deleted automatically; menu cleared](#8-nov-2026--bills-older-than-15-months-deleted-automatically-menu-cleared)
 - [8 Nov 2026 — Management: restaurant details, users, My account](#8-nov-2026--management-restaurant-details-users-my-account)
@@ -27,6 +28,9 @@ recommendation.
 - [How to verify](#how-to-verify)
 
 ---
+
+## 15 Dec 2026 — Bills kept 18 months
+- **Asked:** delete bills when they are older than 18 months instead of 15. `BILL_RETENTION_DAYS` 457 -> 548 (18 x 30.44 days) and `SETUP_VERSION` 3 -> 4, so the next start changes the live `bill_retention` TTL index (`collMod`). At 350 bills a day, 18 months is about 190,000 bills (about 100 MB of the free plan's 512 MB).
 
 ## 8 Nov 2026 — Faster start, smaller download, tidier structure
 - **Faster start:** settings already saved on the device are used at once and refreshed from the API in the background (`loadSettings`); the whole app redraws on `settings:changed` (one listener in `App.jsx`, replacing the per-page ones).

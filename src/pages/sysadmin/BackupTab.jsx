@@ -59,7 +59,7 @@ export default function BackupTab({ onBusy }) {
         <legend>Bills to include</legend>
         <label>
           <input type="radio" name="backup-scope" value={ALL} checked={scope === ALL} onChange={() => setScope(ALL)} />
-          All bills (the last 15 months)
+          All bills (the last 18 months)
         </label>
         <label>
           <input type="radio" name="backup-scope" value={RANGE} checked={scope === RANGE} onChange={() => setScope(RANGE)} />
