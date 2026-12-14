@@ -221,6 +221,10 @@ def run_smoke_test():
     check("admin cannot view passwords", status == 403, str(status))
     status, _ = call("GET", "/api/backup", token=admin)
     check("admin cannot download the backup", status == 403, str(status))
+    status, _ = call("POST", "/api/auth/sysadmin-login", body={"password": "wrong-password"})
+    check("sys admin sign-in refuses a wrong password", status == 401, str(status))
+    status, _ = call("POST", "/api/auth/sysadmin-login", body={"password": ADMIN_PASSWORD})
+    check("an admin password does not open the sys admin link", status in (401, 429), str(status))
     status, _ = call("POST", "/api/auth/password", token=cashier, body={"currentPassword": "wrong", "newPassword": "whatever1"})
     check("password change needs the current password", status == 400, str(status))
 

@@ -2,7 +2,9 @@ import { useState } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
 
 /** A password box with a show / hide button. */
-export default function PasswordInput({ id, value, onChange, disabled, placeholder, autoComplete = 'new-password' }) {
+export default function PasswordInput({
+  id, value, onChange, disabled, placeholder, autoComplete = 'new-password', autoFocus = false,
+}) {
   const [shown, setShown] = useState(false);
   return (
     <div className="mgmt-password">
@@ -14,6 +16,7 @@ export default function PasswordInput({ id, value, onChange, disabled, placehold
         disabled={disabled}
         placeholder={placeholder}
         autoComplete={autoComplete}
+        autoFocus={autoFocus}
         maxLength={72}
       />
       <button

@@ -92,6 +92,8 @@ def create_user(user):
         return fail("Enter a valid email address", 400)
     if role not in ROLES:
         return fail(f"Role must be one of: {', '.join(ROLES)}", 400)
+    if role == SYSADMIN:
+        return fail("There is one sys admin account; it is set up with python -m server.passwords", 403)
     if not can_manage(user.get("role"), role):
         return fail(f"Only the sys admin can add {role} accounts", 403)
     problem = password_problem(password)

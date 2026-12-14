@@ -3,21 +3,21 @@ import { Eye, EyeOff, KeyRound, Trash2, UserPlus } from 'lucide-react';
 import { createUser, deleteUser, fetchUsers, resetUserPassword, viewUserPassword } from '../../api';
 import { errorMessage } from '../../api/client';
 import { getUser } from '../../api/session';
-import { ADMIN, CASHIER, SYSADMIN, isSysadmin } from '../../config/roles';
+import { ADMIN, CASHIER, isSysadmin } from '../../config/roles';
 import { dateTime } from '../../utils/format';
 import { useNotify } from '../notifications/notification-context';
 import Select from '../ui/Select';
 import PasswordInput from './PasswordInput';
 
+// There is one sys admin account (set up with `python -m server.passwords`),
+// so it is not offered here.
 const ROLE_OPTIONS = [
   { value: CASHIER, label: 'Cashier' },
   { value: ADMIN, label: 'Admin' },
-  { value: SYSADMIN, label: 'Sys admin' },
 ];
 const ROLE_HELP = {
   [CASHIER]: 'Billing and adding one-off items.',
   [ADMIN]: 'Billing, analytics, the menu, restaurant details and cashier accounts.',
-  [SYSADMIN]: 'Everything an admin can do, plus admin accounts, passwords and backups.',
 };
 const EMPTY_USER = { username: '', email: '', role: CASHIER, password: '' };
 

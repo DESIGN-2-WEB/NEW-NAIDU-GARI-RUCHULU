@@ -17,6 +17,10 @@ export const fetchLoginAccounts = () =>
 export const login = (account, password) =>
   client.post('/api/auth/login', { account, password }, { skipAuthRedirect: true }).then((r) => r.data);
 
+/** The sys admin link's sign-in: the password alone (there is one sys admin). */
+export const sysadminLogin = (password) =>
+  client.post('/api/auth/sysadmin-login', { password }, { skipAuthRedirect: true }).then((r) => r.data);
+
 export const logout = () => client.post('/api/auth/logout').then((r) => r.data);
 
 // -------------------------------------------------------------- settings

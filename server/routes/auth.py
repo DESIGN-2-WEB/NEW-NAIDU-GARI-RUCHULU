@@ -66,9 +66,40 @@ def accounts():
     })
 
 
+def _sign_in(address: str, throttle_key: str, find_user, password: str):
+    """Check a password with the attempt limit applied, and hand out a token.
+
+    ``find_user(password)`` returns the matching account or None. The same
+    message is given for a wrong account and a wrong password, so replies
+    cannot be used to find out which accounts exist.
+    """
+    wait = login_throttle.retry_after(address, throttle_key)
+    if wait:
+        minutes = max(1, round(wait / 60))
+        logger.warning("Sign-in blocked for %s from %s (too many attempts)", throttle_key, address)
+        return fail(f"Too many sign-in attempts. Try again in {minutes} minute{'s' if minutes > 1 else ''}.", 429)
+
+    user = find_user(password)
+    if not user:
+        login_throttle.failed(address, throttle_key)
+        logger.info("Failed login attempt for %s", throttle_key)
+        return fail("Invalid credentials", 401)
+
+    login_throttle.succeeded(address, throttle_key)
+    logger.info("Login: %s (%s)", user.get("username"), user.get("role"))
+    return ok(
+        {
+            "message": "Login successful",
+            "token": create_access_token(identity=str(user["_id"])),
+            "user": public_user(user),
+        }
+    )
+
+
 @bp.post("/login")
 @handle_errors
 def login():
+    """Staff sign-in: an account from the login list (or an email) and its password."""
     data = request.get_json(silent=True) or {}
     account = str(data.get("account") or data.get("email") or "").strip()
     password = data.get("password", "")
@@ -78,32 +109,31 @@ def login():
     if len(account) > LoginThrottle.MAX_ACCOUNT_CHARS:
         return fail("Invalid credentials", 401)
 
-    address = _client_address()
-    wait = login_throttle.retry_after(address, account)
-    if wait:
-        minutes = max(1, round(wait / 60))
-        logger.warning("Sign-in blocked for %s from %s (too many attempts)", account, address)
-        return fail(f"Too many sign-in attempts. Try again in {minutes} minute{'s' if minutes > 1 else ''}.", 429)
-
     # The password is checked against the scrambled (bcrypt) copy stored with
-    # the account in the database; no password is kept anywhere else.
-    user = _find_account(account)
-    # The same message for both branches so the response cannot be used to
-    # find out which accounts exist.
-    if not user or not verify_password(password, user.get("password")):
-        login_throttle.failed(address, account)
-        logger.info("Failed login attempt for %s", account)
-        return fail("Invalid credentials", 401)
+    # the account; the viewable copy is never used for signing in.
+    def find(pw):
+        user = _find_account(account)
+        return user if user and verify_password(pw, user.get("password")) else None
 
-    login_throttle.succeeded(address, account)
-    logger.info("Login: %s (%s)", user.get("username"), user.get("role"))
-    return ok(
-        {
-            "message": "Login successful",
-            "token": create_access_token(identity=str(user["_id"])),
-            "user": public_user(user),
-        }
-    )
+    return _sign_in(_client_address(), account, find, password)
+
+
+@bp.post("/sysadmin-login")
+@handle_errors
+def sysadmin_login():
+    """The sys admin's sign-in (/sysadmin): the password alone. There is one
+    sys admin account, so no account name is asked for."""
+    password = (request.get_json(silent=True) or {}).get("password", "")
+    if not password:
+        return fail("Password is required", 400)
+
+    def find(pw):
+        for user in db.users.find({"role": SYSADMIN}):
+            if verify_password(pw, user.get("password")):
+                return user
+        return None
+
+    return _sign_in(_client_address(), SYSADMIN, find, password)
 
 
 @bp.get("/verify")

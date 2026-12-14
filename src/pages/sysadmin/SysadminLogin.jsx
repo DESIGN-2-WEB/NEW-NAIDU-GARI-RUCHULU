@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ShieldCheck } from 'lucide-react';
-import { login } from '../../api';
+import { sysadminLogin } from '../../api';
 import { errorMessage } from '../../api/client';
 import { clearSession, saveSession } from '../../api/session';
 import PasswordInput from '../../components/management/PasswordInput';
@@ -12,13 +12,12 @@ import { RESTAURANT } from '../../config/settings';
 import { usePageTitle } from '../../hooks/usePageTitle';
 
 /**
- * Sign-in for the sys admin link. The account name is typed, not picked
- * from a list, so the sys admin account is never shown to anyone.
+ * Sign-in for the sys admin link: the password alone. There is one sys
+ * admin account, so no account name is asked for (or shown anywhere).
  */
 export default function SysadminLogin() {
   const navigate = useNavigate();
   const notify = useNotify();
-  const [account, setAccount] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   usePageTitle(`${PORTALS.sysadmin.name} login`);
@@ -28,13 +27,13 @@ export default function SysadminLogin() {
 
   const submit = async (event) => {
     event.preventDefault();
-    if (!account.trim() || !password) {
-      notify('Enter the account name and password.', 'error');
+    if (!password) {
+      notify('Enter the password.', 'error');
       return;
     }
     setBusy(true);
     try {
-      const data = await login(account.trim(), password);
+      const data = await sysadminLogin(password);
       if (data.user?.role !== SYSADMIN) {
         notify('This page is for the sys admin account only.', 'error');
         return;
@@ -56,17 +55,6 @@ export default function SysadminLogin() {
         <p className="sys-login-sub">{RESTAURANT.name}</p>
 
         <div className="mgmt-field">
-          <label htmlFor="sys-account">Account name or email</label>
-          <input
-            id="sys-account"
-            value={account}
-            onChange={(e) => setAccount(e.target.value)}
-            autoComplete="username"
-            disabled={busy}
-            autoFocus
-          />
-        </div>
-        <div className="mgmt-field">
           <label htmlFor="sys-password">Password</label>
           <PasswordInput
             id="sys-password"
@@ -74,6 +62,8 @@ export default function SysadminLogin() {
             onChange={(e) => setPassword(e.target.value)}
             disabled={busy}
             placeholder="Password"
+            autoComplete="current-password"
+            autoFocus
           />
         </div>
 
