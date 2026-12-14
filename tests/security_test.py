@@ -47,6 +47,14 @@ class LoginThrottleTest(unittest.TestCase):
         throttle.failed("1.2.3.4", "cashier")
         self.assertEqual(throttle.retry_after("1.2.3.4", "cashier"), 0)
 
+    def test_memory_stays_bounded(self):
+        throttle = LoginThrottle()
+        throttle.MAX_KEYS = 50
+        for n in range(500):
+            throttle.failed(f"10.0.{n // 256}.{n % 256}", "x" * 5000)
+        self.assertLessEqual(len(throttle._failures), throttle.MAX_KEYS)
+        self.assertTrue(all(len(key) < 300 for key in throttle._failures))
+
     def test_failures_expire_after_the_window(self):
         throttle = LoginThrottle()
         start = time.monotonic()

@@ -8,7 +8,7 @@ from flask_jwt_extended import create_access_token
 
 from server import db
 from server.api import fail, forget_user, handle_errors, ok, public_user, roles_required
-from server.security import hash_password, login_throttle, password_problem, verify_password
+from server.security import LoginThrottle, hash_password, login_throttle, password_problem, verify_password
 from server.roles import ROLES
 from server.timeutil import utc_now
 
@@ -66,6 +66,8 @@ def login():
 
     if not account or not password:
         return fail("Account and password are required", 400)
+    if len(account) > LoginThrottle.MAX_ACCOUNT_CHARS:
+        return fail("Invalid credentials", 401)
 
     address = _client_address()
     wait = login_throttle.retry_after(address, account)

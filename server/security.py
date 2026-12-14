@@ -53,6 +53,11 @@ class LoginThrottle:
     WINDOW_SECONDS = 15 * 60
     MAX_PER_ACCOUNT = 5
     MAX_PER_ADDRESS = 20
+    # Memory bound: account names are cut to this length, and the table holds
+    # at most MAX_KEYS entries (expired ones are swept first, then the oldest
+    # are dropped), so a flood of made-up names cannot grow it without limit.
+    MAX_ACCOUNT_CHARS = 254
+    MAX_KEYS = 10_000
 
     def __init__(self):
         self._failures: dict[str, list[float]] = {}
@@ -61,7 +66,7 @@ class LoginThrottle:
     def _limits(self, address: str, account: str) -> list[tuple[str, int]]:
         return [
             (f"addr:{address}", self.MAX_PER_ADDRESS),
-            (f"acct:{address}:{account.lower()}", self.MAX_PER_ACCOUNT),
+            (f"acct:{address}:{account[:self.MAX_ACCOUNT_CHARS].lower()}", self.MAX_PER_ACCOUNT),
         ]
 
     def _recent(self, key: str, now: float) -> list[float]:
@@ -88,6 +93,18 @@ class LoginThrottle:
         with self._lock:
             for key, _ in self._limits(address, account):
                 self._failures[key] = [*self._recent(key, now), now]
+            if len(self._failures) > self.MAX_KEYS:
+                self._shrink(now)
+
+    def _shrink(self, now: float) -> None:
+        """Drop expired entries; if still over MAX_KEYS, drop the oldest."""
+        for key in list(self._failures):
+            self._recent(key, now)
+        excess = len(self._failures) - self.MAX_KEYS
+        if excess > 0:
+            oldest = sorted(self._failures, key=lambda k: self._failures[k][-1])[:excess]
+            for key in oldest:
+                del self._failures[key]
 
     def succeeded(self, address: str, account: str) -> None:
         """A correct password clears that account's count from this address."""

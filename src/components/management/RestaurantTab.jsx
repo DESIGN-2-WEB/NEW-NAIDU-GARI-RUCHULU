@@ -107,7 +107,7 @@ export default function RestaurantTab({ onBusy }) {
                 onChange={(e) => setPhone(index, e.target.value)}
                 disabled={saving}
                 maxLength={20}
-                placeholder="e.g. 9959399849"
+                placeholder="e.g. 98765 43210"
               />
               <button
                 type="button"
