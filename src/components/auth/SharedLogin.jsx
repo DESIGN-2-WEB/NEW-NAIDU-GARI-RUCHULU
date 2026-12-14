@@ -9,6 +9,7 @@ import { errorMessage } from '../../api/client';
 import { clearSession, saveSession } from '../../api/session';
 import { RESTAURANT } from '../../config/settings';
 import { usePageTitle } from '../../hooks/usePageTitle';
+import { creditLine } from '../../utils/format';
 import InstallAppButton from '../layout/InstallAppButton';
 import { useNotify } from '../notifications/notification-context';
 import './Login.css';
@@ -264,7 +265,7 @@ export default function SharedLogin({ portal, targetRole, helperText }) {
           </div>
 
           {RESTAURANT.credit && (
-            <div className="lg-credit lg-reveal" style={{ '--d': 8 }}>{RESTAURANT.credit}</div>
+            <div className="lg-credit lg-reveal" style={{ '--d': 8 }}>{creditLine(RESTAURANT.credit)}</div>
           )}
         </div>
       </aside>

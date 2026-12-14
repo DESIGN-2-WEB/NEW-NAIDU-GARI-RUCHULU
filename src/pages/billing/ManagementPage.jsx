@@ -9,6 +9,7 @@ import UsersTab from '../../components/management/UsersTab';
 import { PORTALS } from '../../config/portals';
 import { RESTAURANT } from '../../config/settings';
 import { isAdmin } from '../../config/roles';
+import { creditLine } from '../../utils/format';
 import '../../components/management/management.css';
 
 const SECTIONS = [
@@ -96,7 +97,7 @@ export default function ManagementPage({ loginPath }) {
       </main>
 
       <footer className="page-footer" role="contentinfo">
-        <b>{RESTAURANT.credit}</b>
+        <b>{creditLine(RESTAURANT.credit)}</b>
       </footer>
     </div>
   );

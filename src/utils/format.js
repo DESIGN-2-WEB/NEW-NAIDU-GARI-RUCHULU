@@ -24,3 +24,16 @@ export function toDateInput(date) {
   ].join('-');
 }
 
+
+/**
+ * The footer's copyright line with its years kept current. The `credit`
+ * setting holds the first year ("© D2W 2026"); from the next year on it
+ * reads "© D2W 2026 - 2027" and so on, with no yearly edit. A range already
+ * in the setting has its end year brought up to date.
+ */
+export function creditLine(text, year = new Date().getFullYear()) {
+  return String(text || '').replace(
+    /\b(\d{4})(?:\s*[-–]\s*\d{4})?\b/,
+    (match, start) => (Number(start) < year ? `${start} - ${year}` : start),
+  );
+}

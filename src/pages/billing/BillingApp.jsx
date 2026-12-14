@@ -21,6 +21,7 @@ import {
   EditMenuModal,
 } from '../../components/settings';
 import { orderCategories } from '../../hooks/useMenu';
+import { creditLine } from '../../utils/format';
 import BillingDashboard from './BillingDashboard';
 
 // Analytics pulls in Chart.js, which the till itself never needs. Loading it
@@ -122,7 +123,7 @@ function BillingPortal() {
       />
 
       <footer className="page-footer" role="contentinfo">
-        <b>{RESTAURANT.credit}</b>
+        <b>{creditLine(RESTAURANT.credit)}</b>
       </footer>
 
       {openModal === 'addCategory' && <AddCategoryModal {...modalProps} />}
