@@ -22,9 +22,9 @@ const SECTIONS = [
   },
   {
     id: 'backup',
-    label: 'Backup',
+    label: 'Backup & restore',
     icon: DatabaseBackup,
-    intro: 'Download a copy of everything: menu, categories, restaurant details, accounts and bills.',
+    intro: 'Download a copy of everything (menu, categories, restaurant details, accounts and bills), or load one back.',
   },
   {
     id: 'reports',

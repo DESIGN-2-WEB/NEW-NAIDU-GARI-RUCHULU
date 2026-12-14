@@ -29,7 +29,7 @@ export default function BackupTab({ onBusy }) {
         <DownloadSection busy={busy} setBusy={setBusy} />
       </section>
       <section>
-        <h3 className="mgmt-section-title"><Upload size={17} aria-hidden="true" /> Restore from a backup</h3>
+        <h3 className="mgmt-section-title"><Upload size={17} aria-hidden="true" /> Restore</h3>
         <RestoreSection busy={busy} setBusy={setBusy} />
       </section>
     </div>
