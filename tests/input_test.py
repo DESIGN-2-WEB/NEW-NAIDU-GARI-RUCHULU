@@ -106,7 +106,8 @@ class CreateItemTest(unittest.TestCase):
         user = {"_id": ObjectId(), "role": role, "email": "t@example.com"}
         with mock.patch.multiple(db, client=object(), custom_items=items, categories=mock.MagicMock()), \
                 mock.patch.object(api, "current_user", return_value=user), \
-                mock.patch.object(menu, "_next_position", return_value=1):
+                mock.patch.object(menu, "_next_position", return_value=1), \
+                mock.patch.object(api.killswitch, "state", return_value={"on": False}):
             reply = app.test_client().post(
                 "/api/custom-items", data=form, headers={"Authorization": f"Bearer {token}"})
         return reply.status_code, (reply.get_json() or {}).get("item")

@@ -7,7 +7,7 @@ import re
 from flask import Blueprint, request
 from flask_jwt_extended import create_access_token
 
-from server import db
+from server import db, killswitch
 from server.api import fail, forget_user, handle_errors, ok, public_user, roles_required
 from server.security import (
     LoginThrottle,
@@ -65,7 +65,10 @@ def accounts():
         },
         {"_id": 0, "email": 1, "username": 1, "role": 1},
     ).sort("username", 1)
+    switch = killswitch.state()
     return ok({
+        # The kill switch's message while it is on, for the login page.
+        "portalOff": switch["message"] if switch["on"] else None,
         "accounts": [
             {"value": _account_name(user), "label": _account_name(user), "role": user["role"]}
             for user in users
@@ -108,6 +111,10 @@ def _sign_in(throttle: LoginThrottle, address: str, throttle_key: str, find_user
 @handle_errors
 def login():
     """Staff sign-in: an account from the login list (or an email) and its password."""
+    switch = killswitch.state()
+    if switch["on"]:
+        return fail(switch["message"], 423)
+
     data = request.get_json(silent=True) or {}
     account = str(data.get("account") or data.get("email") or "").strip()
     password = data.get("password", "")

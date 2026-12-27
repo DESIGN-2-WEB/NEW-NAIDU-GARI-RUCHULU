@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { DatabaseBackup, FileSpreadsheet, KeyRound, LogOut, Store, Users } from 'lucide-react';
+import { DatabaseBackup, FileSpreadsheet, KeyRound, LogOut, Power, Store, Users } from 'lucide-react';
 import { logout } from '../../api';
 import { clearSession, getUser } from '../../api/session';
 import AccountTab from '../../components/management/AccountTab';
@@ -11,6 +11,7 @@ import { PORTALS } from '../../config/portals';
 import { RESTAURANT } from '../../config/settings';
 import { usePageTitle } from '../../hooks/usePageTitle';
 import BackupTab from './BackupTab';
+import KillSwitchTab from './KillSwitchTab';
 import ReportsTab from './ReportsTab';
 
 const SECTIONS = [
@@ -37,6 +38,12 @@ const SECTIONS = [
     label: 'Restaurant details',
     icon: Store,
     intro: 'Name, owner, address, phone numbers and GST number shown on the login page and every bill.',
+  },
+  {
+    id: 'killswitch',
+    label: 'Kill switch',
+    icon: Power,
+    intro: 'Shut every admin and cashier out of the billing portal at once, and let them back in.',
   },
   {
     id: 'account',
@@ -111,6 +118,7 @@ export default function SysadminPage({ loginPath }) {
           {active.id === 'backup' && <BackupTab onBusy={setBusy} />}
           {active.id === 'reports' && <ReportsTab onBusy={setBusy} />}
           {active.id === 'restaurant' && <RestaurantTab onBusy={setBusy} />}
+          {active.id === 'killswitch' && <KillSwitchTab onBusy={setBusy} />}
           {active.id === 'account' && <AccountTab user={user} onBusy={setBusy} />}
         </section>
       </main>

@@ -100,6 +100,11 @@ not in the code.
   accounts and the bills of up to 6 months; load one or several backup files
   back (see [Backups](#backup--restore)).
 - **Reports**: the Excel sales report for any 6-month range.
+- **Kill switch**: shuts every admin and cashier out of the billing portal at
+  once (type `STOP` to confirm, with an optional message for staff) until it
+  is turned off again. The server refuses them within about 5 seconds, also
+  if they are already signed in; no data is touched and the sys admin page
+  keeps working.
 - **Restaurant details** and **My password**.
 
 ### Across the app
@@ -495,6 +500,7 @@ send `Authorization: Bearer <token>` from a sign-in.
 | GET | `/api/users/<id>/password` (view a password) | sys admin |
 | GET | `/api/backup?from=YYYY-MM-DD&to=YYYY-MM-DD` (up to 6 months) | sys admin |
 | POST | `/api/backup/restore` (form field `file`) | sys admin |
+| GET / PUT | `/api/killswitch` (`on`, `message`) | sys admin |
 | GET | `/api/manifest.webmanifest` (install-app manifest) | anyone |
 | GET | `/api/health` | anyone |
 

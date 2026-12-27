@@ -36,8 +36,9 @@ client.interceptors.response.use(
     const status = error.response?.status;
 
     // An expired or revoked token should drop the user at the login screen
-    // rather than leaving the portal stuck on empty data.
-    if (status === 401 && !error.config?.skipAuthRedirect) {
+    // rather than leaving the portal stuck on empty data. 423: the sys admin
+    // has switched the portal off; the login page shows the reason.
+    if ((status === 401 || status === 423) && !error.config?.skipAuthRedirect) {
       clearSession();
       const portal = window.location.pathname.split('/')[1] || 'billing';
       if (!window.location.pathname.endsWith('/login')) {

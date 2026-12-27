@@ -99,6 +99,45 @@
   font-size: 12px;
 }
 
+/* Kill switch: whether the billing portal is running. */
+.sys-switch {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--card-bg);
+  color: var(--text-strong);
+}
+
+.sys-switch svg {
+  flex: none;
+  color: var(--accent);
+}
+
+.sys-switch.is-off {
+  border-color: var(--danger);
+}
+
+.sys-switch.is-off svg {
+  color: var(--danger);
+}
+
+.sys-switch div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.sys-switch span {
+  color: var(--muted);
+  font-size: 13px;
+}
+
 /* Restore: a themed file picker in place of the browser's own. */
 .sys-file-title {
   font-size: 13px;

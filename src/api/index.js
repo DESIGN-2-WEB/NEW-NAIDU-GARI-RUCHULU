@@ -10,8 +10,12 @@ import client from './client';
 
 // ------------------------------------------------------------------ auth
 
+/** The staff accounts to choose from, and the kill switch's message while it is on. */
 export const fetchLoginAccounts = () =>
-  client.get('/api/auth/accounts', { skipAuthRedirect: true }).then((r) => r.data.accounts || []);
+  client.get('/api/auth/accounts', { skipAuthRedirect: true }).then((r) => ({
+    accounts: r.data.accounts || [],
+    portalOff: r.data.portalOff || '',
+  }));
 
 /** Sign in with an account name from the login picker (or an email). */
 export const login = (account, password) =>
@@ -59,6 +63,13 @@ export const resetUserPassword = (id, password) =>
  */
 export const changeMyPassword = (currentPassword, newPassword) =>
   client.post('/api/auth/password', { currentPassword, newPassword }).then((r) => r.data);
+
+/** Sys admin only: the kill switch, { on, message, changedAt, changedBy }. */
+export const fetchKillSwitch = () => client.get('/api/killswitch').then((r) => r.data.killSwitch);
+
+/** Sys admin only: shut all staff out of the billing portal (on) or let them back in. */
+export const setKillSwitch = (on, message) =>
+  client.put('/api/killswitch', { on, message }).then((r) => r.data.killSwitch);
 
 // ------------------------------------------------------------------ menu
 

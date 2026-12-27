@@ -2,12 +2,13 @@
 
 from flask import Flask
 
-from server.routes import auth, backup, bills, menu, reports, system, users
+from server.routes import auth, backup, bills, killswitch, menu, reports, system, users
 
 BLUEPRINTS = (
     auth.bp,
     backup.bp,
     bills.bp,
+    killswitch.bp,
     menu.bp,
     reports.bp,
     system.bp,
