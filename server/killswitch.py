@@ -19,7 +19,7 @@ MAX_MESSAGE_CHARS = 200
 
 # Read on every staff request; kept this long to save a database round trip.
 # Another running copy of the API follows a change within this time.
-CACHE_SECONDS = 5
+CACHE_SECONDS = 2
 _cache: tuple[float, dict] | None = None
 
 

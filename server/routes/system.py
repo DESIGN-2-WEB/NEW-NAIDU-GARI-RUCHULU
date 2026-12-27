@@ -4,7 +4,7 @@ import logging
 
 from flask import Blueprint, jsonify, request
 
-from server import db, settings
+from server import db, killswitch, settings
 from server.roles import ADMIN
 from server.api import fail, handle_errors, ok, roles_required
 
@@ -30,6 +30,15 @@ def health():
         "database": "connected" if connected else "disconnected",
     }
     return payload, 200 if connected else 503
+
+
+@bp.get("/api/portal-status")
+@handle_errors
+def portal_status():
+    """The kill switch's message while it is on, else null. Every open billing
+    page asks every few seconds (src/components/layout/PortalGate.jsx)."""
+    switch = killswitch.state()
+    return ok({"off": switch["message"] if switch["on"] else None})
 
 
 @bp.get("/api/settings")

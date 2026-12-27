@@ -11,7 +11,7 @@ from flask import Flask
 from flask_jwt_extended import JWTManager, create_access_token
 
 from server import api, db, killswitch
-from server.routes import auth, killswitch as routes
+from server.routes import auth, killswitch as routes, system
 
 
 class FakeMeta:
@@ -34,6 +34,7 @@ class KillSwitchTest(unittest.TestCase):
         JWTManager(app)
         app.register_blueprint(auth.bp)
         app.register_blueprint(routes.bp)
+        app.register_blueprint(system.bp)
         self.client = app.test_client()
         with app.app_context():
             self.headers = {"Authorization": f"Bearer {create_access_token(identity=str(ObjectId()))}"}
@@ -70,10 +71,12 @@ class KillSwitchTest(unittest.TestCase):
         self.assertEqual(reply.status_code, 423)
         check.assert_not_called()
 
-    def test_login_page_is_told(self):
-        self.assertFalse(self.client.get("/api/auth/accounts").get_json()["portalOff"])
+    def test_open_pages_are_told_without_signing_in(self):
+        self.assertIsNone(self.client.get("/api/portal-status").get_json()["off"])
         self._switch(True, message="Back at 5")
-        self.assertEqual(self.client.get("/api/auth/accounts").get_json()["portalOff"], "Back at 5")
+        self.assertEqual(self.client.get("/api/portal-status").get_json()["off"], "Back at 5")
+        self._switch(False)
+        self.assertIsNone(self.client.get("/api/portal-status").get_json()["off"])
 
     def test_turning_it_off_lets_staff_back_in(self):
         self._switch(True)

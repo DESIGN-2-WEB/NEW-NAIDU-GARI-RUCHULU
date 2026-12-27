@@ -10,12 +10,12 @@ import client from './client';
 
 // ------------------------------------------------------------------ auth
 
-/** The staff accounts to choose from, and the kill switch's message while it is on. */
 export const fetchLoginAccounts = () =>
-  client.get('/api/auth/accounts', { skipAuthRedirect: true }).then((r) => ({
-    accounts: r.data.accounts || [],
-    portalOff: r.data.portalOff || '',
-  }));
+  client.get('/api/auth/accounts', { skipAuthRedirect: true }).then((r) => r.data.accounts || []);
+
+/** The kill switch's message while the billing portal is off, or ''. */
+export const fetchPortalStatus = () =>
+  client.get('/api/portal-status', { skipAuthRedirect: true, timeout: 8000 }).then((r) => r.data.off || '');
 
 /** Sign in with an account name from the login picker (or an email). */
 export const login = (account, password) =>

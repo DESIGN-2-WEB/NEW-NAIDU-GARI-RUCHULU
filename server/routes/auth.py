@@ -65,10 +65,7 @@ def accounts():
         },
         {"_id": 0, "email": 1, "username": 1, "role": 1},
     ).sort("username", 1)
-    switch = killswitch.state()
     return ok({
-        # The kill switch's message while it is on, for the login page.
-        "portalOff": switch["message"] if switch["on"] else None,
         "accounts": [
             {"value": _account_name(user), "label": _account_name(user), "role": user["role"]}
             for user in users

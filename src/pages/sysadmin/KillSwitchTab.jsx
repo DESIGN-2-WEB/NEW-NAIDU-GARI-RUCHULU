@@ -76,9 +76,9 @@ export default function KillSwitchTab({ onBusy }) {
       {turningOn ? (
         <>
           <p className="mgmt-hint">
-            Stops billing at once: every admin and cashier is signed out and cannot sign in until you
-            turn the portal on again. A bill not yet printed is lost; saved bills and all other data
-            stay as they are. This sys admin page keeps working.
+            Stops billing within seconds: every open billing screen is covered by your message, and no
+            admin or cashier can use it or sign in until you turn the portal on again. No data is
+            touched, and this sys admin page keeps working.
           </p>
           <div className="mgmt-field">
             <label htmlFor="kill-message">Message for staff (optional)</label>
@@ -105,7 +105,7 @@ export default function KillSwitchTab({ onBusy }) {
           </div>
         </>
       ) : (
-        <p className="mgmt-hint">Turn the portal on again and staff can sign in straight away.</p>
+        <p className="mgmt-hint">Turn the portal on again and staff screens come back by themselves within seconds.</p>
       )}
 
       <div className="mgmt-actions">

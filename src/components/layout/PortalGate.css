@@ -1,0 +1,42 @@
+/* The kill switch's page: over everything, dialogs and notices included. */
+.portal-off {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483647;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: safe center;
+  padding: 32px 24px;
+  overflow-y: auto;
+  outline: none;
+  background: var(--bg);
+  color: var(--text-strong);
+  text-align: center;
+}
+
+.portal-off img {
+  border-radius: 18px;
+}
+
+.portal-off-name {
+  margin: 16px 0 0;
+  color: var(--muted);
+  font-size: 1rem;
+}
+
+.portal-off-icon {
+  flex: none;
+  margin: 44px 0 20px;
+  color: var(--danger);
+}
+
+.portal-off h1 {
+  max-width: 20ch;
+  margin: 0;
+  color: var(--text-strong);
+  font-size: clamp(2rem, 1.2rem + 3.4vw, 3.75rem);
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}

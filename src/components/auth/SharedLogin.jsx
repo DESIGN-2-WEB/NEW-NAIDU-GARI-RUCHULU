@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   ArrowRight, ChartColumn, Check, ChevronDown, Clock, Eye, EyeOff, LoaderCircle,
-  Lock, MapPin, Phone, Power, ReceiptText, Star, User, Users, UtensilsCrossed,
+  Lock, MapPin, Phone, ReceiptText, Star, User, Users, UtensilsCrossed,
 } from 'lucide-react';
 import { fetchLoginAccounts, login } from '../../api';
 import { errorMessage } from '../../api/client';
@@ -79,7 +79,6 @@ export default function SharedLogin({ portal, targetRole, helperText }) {
   const notify = useNotify();
 
   const [accounts, setAccounts] = useState([]);
-  const [portalOff, setPortalOff] = useState('');
   const [accountsLoading, setAccountsLoading] = useState(true);
   const [accountName, setAccountName] = useState('');
   const [password, setPassword] = useState('');
@@ -101,9 +100,8 @@ export default function SharedLogin({ portal, targetRole, helperText }) {
   useEffect(() => {
     let active = true;
     fetchLoginAccounts()
-      .then(({ accounts: list, portalOff: offMessage }) => {
+      .then((list) => {
         if (!active) return;
-        setPortalOff(offMessage);
         const allowed = list.filter((account) => targetRole.includes(account.role));
         setAccounts(allowed);
         const last = readLastAccount();
@@ -194,7 +192,6 @@ export default function SharedLogin({ portal, targetRole, helperText }) {
       notify('Signed in. Opening the portal…', 'success');
       navigate(portal.path, { replace: true });
     } catch (err) {
-      if (err.response?.status === 423) setPortalOff(errorMessage(err));
       fail(errorMessage(err, 'Could not sign in'));
     } finally {
       setLoading(false);
@@ -286,13 +283,6 @@ export default function SharedLogin({ portal, targetRole, helperText }) {
           <p className="lg-subtitle lg-reveal" style={{ '--d': 2 }}>
             Choose your account and enter your password.
           </p>
-
-          {portalOff && (
-            <div className="lg-off" role="alert">
-              <Power size={18} aria-hidden="true" />
-              <span>{portalOff}</span>
-            </div>
-          )}
 
           <form onSubmit={handleSubmit} noValidate>
             <div className="lg-field lg-field-account lg-reveal" style={{ '--d': 3 }}>

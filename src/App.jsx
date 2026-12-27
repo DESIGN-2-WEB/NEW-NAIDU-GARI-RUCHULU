@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { signedInPortal } from './api/session';
+import PortalGate from './components/layout/PortalGate';
 import { NotificationProvider } from './components/notifications/Notifications';
 import BillingApp from './pages/billing/BillingApp';
 import SysadminApp from './pages/sysadmin/SysadminApp';
@@ -26,7 +27,7 @@ export default function App() {
       <NotificationProvider>
         <Routes>
           <Route path="/" element={<Landing />} />
-          <Route path="/billing/*" element={<BillingApp />} />
+          <Route path="/billing/*" element={<PortalGate><BillingApp /></PortalGate>} />
           <Route path="/sysadmin/*" element={<SysadminApp />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
