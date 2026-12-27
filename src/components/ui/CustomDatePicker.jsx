@@ -117,6 +117,8 @@ export default function CustomDatePicker({
   };
   
   const selectedDateObj = value ? new Date(value) : null;
+  const now = new Date();
+  const isCurrentMonth = now.getFullYear() === year && now.getMonth() === month;
   
   return (
     <div className="custom-date-picker-wrapper" ref={wrapperRef}>
@@ -162,10 +164,12 @@ export default function CustomDatePicker({
                                  selectedDateObj.getDate() === day && 
                                  selectedDateObj.getMonth() === month && 
                                  selectedDateObj.getFullYear() === year;
+              const isToday = isCurrentMonth && now.getDate() === day;
               return (
                 <div 
                   key={day} 
-                  className={`calendar-day ${isSelected ? 'selected' : ''}`}
+                  className={`calendar-day ${isSelected ? 'selected' : ''} ${isToday ? 'today' : ''}`}
+                  aria-current={isToday ? 'date' : undefined}
                   onClick={() => handleDateClick(day)}
                 >
                   {day}

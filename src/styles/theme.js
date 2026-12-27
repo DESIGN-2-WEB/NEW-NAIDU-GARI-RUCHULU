@@ -2,7 +2,7 @@
  * Dark/light/system theme, controlled from the settings menu.
  *
  * The choice lives in localStorage under `theme` and is applied by a small
- * inline script in index.html *before* React loads, so the page never flashes
+ * script (public/boot.js) *before* React loads, so the page never flashes
  * the wrong palette. This module mirrors that logic, adds the
  * class to <html>, keeps the browser UI colour (mobile) in step, and reacts
  * to OS theme changes when set to System default.

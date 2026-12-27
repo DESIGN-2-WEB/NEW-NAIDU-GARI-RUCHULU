@@ -11,8 +11,9 @@ from pymongo import UpdateOne
 
 from server import db
 from server.api import fail, handle_errors, ok, roles_required
-from server.roles import ADMIN, ROLES
+from server.roles import ADMIN, CASHIER, ROLES
 from server.timeutil import utc_now
+from server.validation import MAX_NAME_CHARS, parse_price
 
 logger = logging.getLogger(__name__)
 
@@ -94,11 +95,8 @@ def _parse_group_prices(data) -> dict | None:
         cleaned = {}
         for label, value in raw.items():
             label = str(label).strip()
-            try:
-                price = float(value)
-            except (TypeError, ValueError):
-                return None
-            if not label or price <= 0:
+            price = parse_price(value)
+            if not label or len(label) > MAX_NAME_CHARS or not price:
                 return None
             cleaned[label] = price
         return cleaned
@@ -174,15 +172,22 @@ def create_item(user):
     name = form.get("name", "").strip()
     if not name:
         return fail("Item name is required", 400)
+    if len(name) > MAX_NAME_CHARS:
+        return fail(f"Item name cannot be longer than {MAX_NAME_CHARS} characters", 400)
 
     if db.custom_items.find_one({"name": _exact_ci(name)}):
         return fail("An item with this name already exists", 400)
 
-    category = (form.get("category") or CUSTOM_CATEGORY).strip().lower()
+    # A cashier may only add one-off items (the + button): never to another
+    # category of the menu, and without a picture.
+    one_off = user.get("role") == CASHIER
+    category = CUSTOM_CATEGORY if one_off else (form.get("category") or CUSTOM_CATEGORY).strip().lower()
+    if len(category) > MAX_NAME_CHARS:
+        return fail("Category name is too long", 400)
     item = {
         "name": name,
         "category": category,
-        "image": _normalise_image(form.get("image_url")),
+        "image": None if one_off else _normalise_image(form.get("image_url")),
         "createdAt": utc_now(),
         "createdBy": str(user["_id"]),
     }
@@ -193,11 +198,10 @@ def create_item(user):
             return fail("Valid group prices are required", 400)
         item.update(_price_fields(prices))
     else:
-        try:
-            price = float(form.get("price", ""))
-        except (TypeError, ValueError):
+        price = parse_price(form.get("price", ""))
+        if price is None:
             return fail("A valid price is required", 400)
-        if price <= 0:
+        if price == 0:
             return fail("Price must be greater than zero", 400)
         item.update({"is_group": False, "price": price})
 
@@ -220,6 +224,8 @@ def update_item(user, name):
     updates: dict = {}
 
     new_name = str(data.get("name", "")).strip()
+    if len(new_name) > MAX_NAME_CHARS or len(str(data.get("category") or "")) > MAX_NAME_CHARS:
+        return fail(f"Names cannot be longer than {MAX_NAME_CHARS} characters", 400)
     if new_name and new_name != existing["name"]:
         # A case-only change ("chicken 65" -> "Chicken 65") is a rename of the
         # same item, not a clash with another one.
@@ -232,11 +238,10 @@ def update_item(user, name):
         updates["category"] = str(data["category"]).strip().lower()
 
     if data.get("price") not in (None, ""):
-        try:
-            price = float(data["price"])
-        except (TypeError, ValueError):
-            return fail("Price must be a number", 400)
-        if price <= 0:
+        price = parse_price(data["price"])
+        if price is None:
+            return fail("A valid price is required", 400)
+        if price == 0:
             return fail("Price must be greater than zero", 400)
         updates.update({"price": price, "is_group": False, "group_prices": None})
 
@@ -302,6 +307,8 @@ def create_category(user):
     name = str((request.get_json(silent=True) or {}).get("name", "")).strip().lower()
     if not name:
         return fail("Category name is required", 400)
+    if len(name) > MAX_NAME_CHARS:
+        return fail("Category name is too long", 400)
     if db.categories.find_one({"name": name}):
         return fail("Category already exists", 400)
 

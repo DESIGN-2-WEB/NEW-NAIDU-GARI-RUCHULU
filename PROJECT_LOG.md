@@ -9,6 +9,7 @@ recommendation.
 
 **Contents**
 
+- [28 Dec 2026 — Security audit](#28-dec-2026--security-audit)
 - [15 Dec 2026 — Security audit, README refresh](#15-dec-2026--security-audit-readme-refresh)
 - [15 Dec 2026 — Restore a backup; 6-month downloads; scrollbars](#15-dec-2026--restore-a-backup-6-month-downloads-scrollbars)
 - [15 Dec 2026 — Bills kept 18 months](#15-dec-2026--bills-kept-18-months)
@@ -30,6 +31,12 @@ recommendation.
 - [How to verify](#how-to-verify)
 
 ---
+
+## 28 Dec 2026 — Security audit
+- **Audit:** no secrets in the code or the git history; every API route checked. Python packages checked against OSV: none vulnerable. npm: axios had 2 advisories, updated to 1.23.0 (npm audit: 0).
+- **Fixed:** a price of `NaN` / `Infinity` was accepted from any signed-in account and made the menu, Analytics and reports unreadable; names and table numbers had no length limit; an item name starting with `=` became a live formula in the Excel report, and a control character stopped the report; a negative `limit` stepped around the bill list's page size; a cashier could add items to any menu category through the API; sign-in answered faster for emails without an account; account names are quoted in the log.
+- **Added:** a Content-Security-Policy (the inline scripts moved to `public/boot.js`), `Cache-Control: no-store` on API answers, `tests/input_test.py`.
+- **Calendar:** today's date has a ring.
 
 ## 15 Dec 2026 — Security audit, README refresh
 - **Audit:** no secrets in the code or the git history; every API route checked (only sign-in, the staff name list, restaurant settings, the manifest and the health check are public); logs never contain passwords, tokens or keys. npm audit: 0. Python packages checked against OSV: none vulnerable (pip-audit itself was blocked by the PC's Application Control policy).

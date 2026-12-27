@@ -45,6 +45,18 @@ def verify_password(password, hashed) -> bool:
         return False
 
 
+# Checked when the account does not exist, so that answer takes as long as a
+# wrong password does and its timing does not tell which emails have accounts.
+_NO_ACCOUNT_HASH = "$2b$12$" + "." * 21 + "u" + "." * 31
+
+
+def verify_account(password, user: dict | None) -> bool:
+    """Whether ``password`` is ``user``'s; always one bcrypt check of work."""
+    stored = (user or {}).get("password")
+    matches = verify_password(password, stored or _NO_ACCOUNT_HASH)
+    return bool(stored) and matches
+
+
 def _vault() -> Fernet | None:
     """The lock for viewable passwords, or None when PASSWORD_VIEW_KEY is
     missing or not a valid key."""

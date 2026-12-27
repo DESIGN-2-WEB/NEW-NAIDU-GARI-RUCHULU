@@ -15,6 +15,7 @@ from datetime import date, datetime, time
 from io import BytesIO
 
 from openpyxl import Workbook
+from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
 from openpyxl.styles import Alignment, Border, Font, Side
 from openpyxl.utils import get_column_letter
 
@@ -94,6 +95,18 @@ def _payment_bucket(payment: str, columns: list[str], aliases: dict) -> str:
 # --- sheet helpers ---------------------------------------------------------
 
 
+def _put(ws, row: int, column: int, value):
+    """Write one cell, text always as plain text. An item or table name that
+    starts with "=" would otherwise become a live formula on the owner's
+    computer, and a stray control character would stop the whole report."""
+    if not isinstance(value, str):
+        return ws.cell(row=row, column=column, value=value)
+    cell = ws.cell(row=row, column=column, value=ILLEGAL_CHARACTERS_RE.sub("", value))
+    if cell.data_type == "f":
+        cell.data_type = "s"
+    return cell
+
+
 def _shown_width(value, fmt: str | None) -> int:
     """Roughly how many characters a value takes once Excel formats it."""
     if value is None or value == "":
@@ -131,7 +144,7 @@ def _title(ws, title: str, subtitle: str) -> int:
     Not merged: the text runs on over the empty cells to its right, so a long
     title is never clipped to the width of the first columns.
     """
-    ws["A1"] = title
+    _put(ws, 1, 1, title)
     ws["A1"].font = TITLE_FONT
     ws["A2"] = subtitle
     ws["A2"].font = SUBTITLE_FONT
@@ -141,7 +154,7 @@ def _title(ws, title: str, subtitle: str) -> int:
 
 def _header(ws, row: int, labels: list[str]) -> None:
     for column, label in enumerate(labels, start=1):
-        cell = ws.cell(row=row, column=column, value=label)
+        cell = _put(ws, row, column, label)
         cell.font = HEADER_FONT
         cell.border = HEADER_BORDER
         cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
@@ -153,7 +166,7 @@ def _body(ws, first_row: int, rows: list[list], formats: list[str | None]) -> in
     row = first_row
     for values in rows:
         for column, value in enumerate(values, start=1):
-            cell = ws.cell(row=row, column=column, value=value)
+            cell = _put(ws, row, column, value)
             cell.font = BODY_FONT
             cell.border = GRID
             fmt = formats[column - 1]
@@ -444,7 +457,7 @@ def build_sales_workbook(bills: list[dict], date_from: date, date_to: date, sett
 
     ``settings`` are the restaurant settings: the title heads the report and
     each payment method gets its own Daily Sales column."""
-    restaurant = settings.get("title", "")
+    restaurant = ILLEGAL_CHARACTERS_RE.sub("", settings.get("title", ""))
     columns = list(settings.get("paymentMethods") or [])
     aliases = dict(settings.get("paymentAliases") or {})
     period = f"{date_from:%d %b %Y} to {date_to:%d %b %Y}"

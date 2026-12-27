@@ -15,6 +15,7 @@ from server.security import (
     password_fields,
     password_problem,
     sysadmin_throttle,
+    verify_account,
     verify_password,
 )
 from server.roles import ROLES, SYSADMIN
@@ -83,13 +84,13 @@ def _sign_in(throttle: LoginThrottle, address: str, throttle_key: str, find_user
     wait = throttle.retry_after(address, throttle_key)
     if wait:
         minutes = max(1, round(wait / 60))
-        logger.warning("Sign-in blocked for %s from %s (too many attempts)", throttle_key, address)
+        logger.warning("Sign-in blocked for %r from %s (too many attempts)", throttle_key, address)
         return fail(f"Too many sign-in attempts. Try again in {minutes} minute{'s' if minutes > 1 else ''}.", 429)
 
     user = find_user(password)
     if not user:
         throttle.failed(address, throttle_key)
-        logger.info("Failed login attempt for %s", throttle_key)
+        logger.info("Failed login attempt for %r", throttle_key)
         return fail("Invalid credentials", 401)
 
     throttle.succeeded(address, throttle_key)
@@ -120,7 +121,7 @@ def login():
     # the account; the viewable copy is never used for signing in.
     def find(pw):
         user = _find_account(account)
-        return user if user and verify_password(pw, user.get("password")) else None
+        return user if verify_account(pw, user) else None
 
     return _sign_in(login_throttle, _client_address(), account, find, password)
 

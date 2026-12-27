@@ -392,7 +392,13 @@ own, and a 6-month file is small.
   `PASSWORD_VIEW_KEY`, which is not in the database, so a copy of the database
   alone does not reveal them; every view is logged.
 - **Security headers** on every page and API answer: no framing by other sites,
-  no content sniffing, a strict referrer policy.
+  no content sniffing, a strict referrer policy; API answers are never cached.
+  A Content-Security-Policy (`vercel.json`) refuses inline scripts and code
+  from other sites. If the API ever runs at another address
+  (`VITE_API_URL`), add that address to `connect-src` there.
+- **Crafted input is refused**: prices and quantities must be ordinary numbers
+  within limits, names have a maximum length, and text in the Excel report can
+  never become a formula. A cashier can add one-off items only.
 
 ## Troubleshooting
 
@@ -416,7 +422,7 @@ own, and a 6-month file is small.
 app.py                     start the API on a computer (python app.py)
 api/index.py               the same API as one Vercel function
 vercel.json                Vercel: build, /api routing, Mumbai region, caching, security headers
-index.html                 page shell: title, description, link-preview tags, theme script
+index.html                 page shell: title, description, link-preview tags (theme script: public/boot.js)
 requirements.txt           Python packages      package.json   Node packages
 
 server/                    Flask API
@@ -451,7 +457,7 @@ src/                       React web app
 
 public/                    icons, favicon, robots.txt, app manifest, service worker
 brand/logo-original.jpg    the logo the icons are made from (scripts/make_app_icons.py)
-tests/                     unit tests (bill numbers, security, sys admin, backup ranges) and smoke_test.py
+tests/                     unit tests (bill numbers, security, crafted input, sys admin, backup ranges) and smoke_test.py
 ```
 
 </details>

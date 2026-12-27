@@ -1,8 +1,27 @@
 """Request payload validation for bills and orders."""
 
+import math
+
 from server import settings
 
 MAX_ITEMS_PER_BILL = 200
+# Far above anything the restaurant sells; they stop a crafted request from
+# storing an amount or a text that breaks Analytics, reports and backups.
+MAX_PRICE = 1_000_000
+MAX_QTY = 10_000
+MAX_NAME_CHARS = 200
+MAX_TABLE_CHARS = 40
+
+
+def parse_price(value) -> float | None:
+    """``value`` as a price, or None if it is not an ordinary number of 0 to
+    MAX_PRICE. (JSON and float() accept NaN and Infinity, which pass a plain
+    "below zero" check and then make every answer that holds them unreadable.)"""
+    try:
+        price = float(value)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    return price if math.isfinite(price) and 0 <= price <= MAX_PRICE else None
 
 
 def clean_items(raw) -> tuple[list | None, str]:
@@ -21,15 +40,17 @@ def clean_items(raw) -> tuple[list | None, str]:
         name = str(entry.get("name", "")).strip()
         if not name:
             return None, "Every item needs a name"
+        if len(name) > MAX_NAME_CHARS:
+            return None, f"An item name cannot be longer than {MAX_NAME_CHARS} characters"
+        price = parse_price(entry.get("price", 0))
+        if price is None:
+            return None, f"Price must be a number from 0 to {MAX_PRICE} for {name!r}"
         try:
-            price = float(entry.get("price", 0))
             qty = int(entry.get("qty", 0))
-        except (TypeError, ValueError):
-            return None, f"Invalid price or quantity for {name!r}"
-        if price < 0:
-            return None, f"Price cannot be negative for {name!r}"
-        if qty <= 0:
-            return None, f"Quantity must be at least 1 for {name!r}"
+        except (TypeError, ValueError, OverflowError):
+            return None, f"Invalid quantity for {name!r}"
+        if not 1 <= qty <= MAX_QTY:
+            return None, f"Quantity must be from 1 to {MAX_QTY} for {name!r}"
         line = {"name": name, "price": price, "qty": qty}
         # The menu category the item came from, for earnings per category.
         category = str(entry.get("category") or "").strip().lower()[:60]
@@ -75,6 +96,10 @@ def validate_bill(data: dict) -> tuple[dict | None, str]:
     if not 0 <= discount <= 100:
         return None, "Discount must be between 0 and 100"
 
+    table_no = str(data.get("tableNo", "")).strip()
+    if len(table_no) > MAX_TABLE_CHARS:
+        return None, "Table number is too long"
+
     subtotal = round(sum(i["price"] * i["qty"] for i in items), 2)
     discount_amount = round(subtotal * discount / 100, 2)
     total = round(subtotal - discount_amount, 2)
@@ -87,5 +112,5 @@ def validate_bill(data: dict) -> tuple[dict | None, str]:
         "total": total,
         "payment": payment,
         "orderType": order_type,
-        "tableNo": str(data.get("tableNo", "")).strip(),
+        "tableNo": table_no,
     }, ""

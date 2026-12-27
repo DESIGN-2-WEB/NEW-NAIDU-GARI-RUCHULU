@@ -13,33 +13,9 @@
     <meta name="robots" content="noindex, nofollow" />
         <meta name="theme-color" content="#F6EBD3" />
 
-        <!-- Apply the saved theme before React loads: no flash. System default
-          follows prefers-color-scheme when unset or 'system'. Mirrors
-         src/styles/theme.js. -->
-    <script>
-      (function () {
-        try {
-          var saved = localStorage.getItem('theme');
-          var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-          var theme = saved === 'dark' ? 'dark' : saved === 'light' ? 'light' : (prefersDark ? 'dark' : 'light');
-          document.documentElement.classList.toggle('theme-light', theme === 'light');
-          document.documentElement.setAttribute('data-theme', theme);
-          var meta = document.querySelector('meta[name="theme-color"]');
-          if (meta) meta.setAttribute('content', theme === 'light' ? '#F6EBD3' : '#2E1A0D');
-        } catch (e) { /* private mode etc. — React applies the fallback */ }
-      })();
-    </script>
-
-    <!-- The portal installs as its own app: link the manifest before the
-         browser reads it. The API builds it from the restaurant settings. -->
-    <script>
-      (function () {
-        var manifest = document.createElement('link');
-        manifest.rel = 'manifest';
-        manifest.href = '/api/manifest.webmanifest';
-        document.head.appendChild(manifest);
-      })();
-    </script>
+    <!-- Theme and manifest, before anything is drawn (see public/boot.js).
+         No inline scripts here: the Content-Security-Policy refuses them. -->
+    <script src="/boot.js"></script>
 
     <!-- Link previews (WhatsApp, Facebook, X …). The full-address tags og:url
          and og:image are added at build time - see linkPreview() in vite.config.js. -->

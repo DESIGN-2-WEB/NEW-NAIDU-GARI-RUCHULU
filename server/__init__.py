@@ -124,6 +124,9 @@ def create_app() -> Flask:
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         response.headers.setdefault("X-Frame-Options", "DENY")
         response.headers.setdefault("Referrer-Policy", "no-referrer")
+        # Bills, accounts and viewed passwords are never kept in a browser's
+        # (or a proxy's) cache.
+        response.headers.setdefault("Cache-Control", "no-store")
         return response
 
     @app.before_request

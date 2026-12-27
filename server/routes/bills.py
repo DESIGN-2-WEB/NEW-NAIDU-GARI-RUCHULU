@@ -10,6 +10,7 @@ from bson.errors import InvalidId
 from bson.objectid import ObjectId
 from pymongo import ReturnDocument
 
+from server.db import BILL_RETENTION_DAYS
 from server.roles import ADMIN, ROLES, granted
 from server.timeutil import as_utc, check_range, local_day_start, local_days, parse_day, to_iso, utc_now
 from server.validation import validate_bill
@@ -125,8 +126,10 @@ def bills_query(args) -> tuple[dict, int]:
         return query, MAX_RANGE_BILLS
     days = args.get("days", type=int)
     if days:
-        query["createdAt"] = {"$gte": local_day_start(days_ago=days)}
-    return query, min(args.get("limit", type=int) or 1000, MAX_PAGE_SIZE)
+        query["createdAt"] = {"$gte": local_day_start(days_ago=min(max(days, 0), BILL_RETENTION_DAYS))}
+    # At least 1: MongoDB reads a negative limit as "that many, in one go",
+    # which would step around MAX_PAGE_SIZE.
+    return query, min(max(args.get("limit", type=int) or 1000, 1), MAX_PAGE_SIZE)
 
 
 @bp.get("/bills")
