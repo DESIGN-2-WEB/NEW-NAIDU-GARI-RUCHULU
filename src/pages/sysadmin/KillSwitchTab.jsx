@@ -89,7 +89,7 @@ export default function KillSwitchTab({ onBusy }) {
               onChange={(e) => setMessage(e.target.value)}
               disabled={busy}
               autoComplete="off"
-              placeholder="e.g. Closed for maintenance until 5 PM"
+              placeholder="The website has been taken down."
             />
           </div>
           <div className="mgmt-field">

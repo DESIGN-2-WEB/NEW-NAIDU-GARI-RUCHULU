@@ -14,7 +14,7 @@ from server import db
 from server.timeutil import to_iso, utc_now
 
 DOC_ID = "killswitch"
-DEFAULT_MESSAGE = "The billing portal is switched off for now. Please contact the administrator."
+DEFAULT_MESSAGE = "The website has been taken down."
 MAX_MESSAGE_CHARS = 200
 
 # Read on every staff request; kept this long to save a database round trip.
